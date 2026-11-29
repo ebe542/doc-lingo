@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from .extract import _json
 from .preview import _load
 
-ALGORITHM = "conservative-lines-v2"
+ALGORITHM = "conservative-lines-v3"
 
 
 def _marker(fragment):
@@ -86,7 +86,23 @@ def _line(fragments, identifier):
         "horizontal": all(_horizontal(f) for f in fragments),
         "role": "list_marker" if len(fragments) == 1 and _marker(fragments[0]) else "text",
         "marker_ids": [],
+        "fonts": sorted({f["source"].get("font", "") for f in fragments}),
     }
+
+
+def _centered(lines):
+    size = max(line["size"] for line in lines)
+    centers = [(line["bbox"][0] + line["bbox"][2]) / 2 for line in lines]
+    lefts = [line["bbox"][0] for line in lines]
+    return (
+        len(lines) > 1
+        and bool(lines[0]["fonts"])
+        and "" not in lines[0]["fonts"]
+        and all(line["fonts"] == lines[0]["fonts"] for line in lines)
+        and max(centers) - min(centers) <= 0.2 * size
+        and max(lefts) - min(lefts) > 0.35 * size
+        and not any(line["marker_ids"] for line in lines)
+    )
 
 
 def _joins(previous, current, group):
@@ -95,8 +111,13 @@ def _joins(previous, current, group):
         return False
     if previous["role"] == "list_marker" or current["role"] == "list_marker":
         return False
-    if previous["engine_block"] != current["engine_block"] and not (
-        group[0]["marker_ids"] and abs(current["bbox"][0] - group[0]["bbox"][0]) <= 0.35 * size
+    centered = _centered([*group, current])
+    if (
+        previous["engine_block"] != current["engine_block"]
+        and not centered
+        and not (
+            group[0]["marker_ids"] and abs(current["bbox"][0] - group[0]["bbox"][0]) <= 0.35 * size
+        )
     ):
         return False
     if abs(previous["size"] - current["size"]) > 0.08 * size:
@@ -106,6 +127,9 @@ def _joins(previous, current, group):
         return False
     if re.match(r"^\s*(?:[-*•]|\d+[.)])\s+", current["text"]):
         return False
+    if centered:
+        steps = [b["baseline"] - a["baseline"] for a, b in zip(group, group[1:], strict=False)]
+        return not steps or abs(step - median(steps)) <= 0.2 * size
     left = min(line["bbox"][0] for line in group)
     # Allow a first-line indent to return to the column margin, not a new indent.
     if not -1.5 * size <= current["bbox"][0] - left <= 0.35 * size:
@@ -123,7 +147,7 @@ def _joins(previous, current, group):
 def group_page(page):
     """Return derived lines and candidate paragraphs with complete fragment provenance.
 
-    Engine block boundaries remain boundaries except for marked list continuations.
+    Engine boundaries may be crossed by marked lists and aligned centered labels.
     No cross-page reading order, dehyphenation or semantic classification is inferred.
     """
     buckets = defaultdict(list)
@@ -199,7 +223,10 @@ def group_page(page):
             "text": "\n".join(line["text"] for line in group),
             "layout": {
                 "line_lefts": [line["bbox"][0] for line in group],
-                "first_line_indent": group[0]["bbox"][0] - min(line["bbox"][0] for line in group),
+                "alignment": "center" if _centered(group) else "left",
+                "first_line_indent": 0
+                if _centered(group)
+                else group[0]["bbox"][0] - min(line["bbox"][0] for line in group),
             },
         }
         for index, group in enumerate(groups)
@@ -212,7 +239,8 @@ def group_page(page):
         "lines": lines,
         "blocks": blocks,
         "warnings": [
-            "Candidate groups require visual review; marked lists may cross engine blocks.",
+            "Candidate groups require visual review; "
+            "lists and centered labels may cross engine blocks.",
             "Line breaks and hyphenation are preserved; no global reading order is inferred.",
         ],
     }

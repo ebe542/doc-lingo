@@ -1,5 +1,9 @@
 # First editable Scribus layout experiment
 
+For an entire document with page-preserving fallbacks and readable user reports,
+use the [complete book workflow](pdf-book-export.md). The workflow below is the
+lower-level reconstruction experiment and can reject unsupported content.
+
 This exports the **source document**, before translation. A preparation command
 reads immutable extraction/group JSON and creates `plan.json` plus portable graphic
 assets. A separate script runs inside Scribus and creates a new editable document,

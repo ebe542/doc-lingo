@@ -4,6 +4,16 @@
 
 ### Added
 
+- Prepare complete PDF books for Scribus with readable font, text and layout
+  reports, preserved source evidence, and on-demand page fallbacks for unsupported
+  content. Keep text editable with reported replacement fonts, uncertain source
+  fonts, hyperlinks and overlapping frames; retain frame geometry and report overflow.
+- Limit Scribus object counts by rasterizing complex vector layers separately from
+  text, retaining source SVGs and reporting resolution. Reuse text styles and colors,
+  avoid duplicate font assignments, and provide isolated page trials and timing reports.
+- Group aligned centered multiline labels across extraction block boundaries and
+  preserve centered alignment in Scribus without enlarging text frames.
+
 - Source-bound PDF object plans with explicit formula/code membership, automatic
   image objects, ordered text/object references and unassigned-content inventories.
   Preserve raw evidence and reject duplicate ownership; no rectangle-based crops

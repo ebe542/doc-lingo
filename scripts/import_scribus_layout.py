@@ -16,12 +16,35 @@ def _asset(root, name, hashes):
     path = (root / name).resolve()
     if root.resolve() not in path.parents or name not in hashes:
         raise ValueError("Asset outside plan or absent from manifest")
-    if hashlib.sha256(path.read_bytes()).hexdigest() != hashes[name]:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != hashes[name]:
         raise ValueError(f"Changed asset: {name}")
     return path
 
 
-def _resolve_fonts(scribus, plan):
+def _fallback_font(available):
+    # Deterministic, available regular faces; no claim of metric or glyph equivalence.
+    for name in (
+        "Noto Sans Regular",
+        "DejaVu Sans Book",
+        "DejaVu Sans Regular",
+        "Arial Regular",
+        "Liberation Sans Regular",
+        "Helvetica Regular",
+    ):
+        if name in available:
+            return name
+    if not available:
+        raise ValueError("No usable fonts available in Scribus; install a text font first")
+    return sorted(
+        available, key=lambda name: ("regular" not in name.casefold(), name.casefold(), name)
+    )[0]
+
+
+def _resolve_fonts(scribus, plan, *, allow_fallback=False):
     available = set(scribus.getFontNames())
     metadata = {row[0]: row for row in scribus.getXFontNames() if row[0] in available}
     resolved, log = {}, []
@@ -29,35 +52,112 @@ def _resolve_fonts(scribus, plan):
         for frame in page["texts"]:
             for run in frame["runs"]:
                 choice = run["choice"]
-                if choice:
-                    name = choice["scribus_name"]
-                    if name not in available:
-                        raise ValueError(f"Font unavailable in Scribus: {name}")
-                    if choice["kind"] == "original" and (
-                        name not in metadata or _base(metadata[name][2]) != _base(run["pdf_font"])
-                    ):
-                        raise ValueError(f"Original font name mismatch: {name}")
-                else:
-                    matches = [
-                        name
-                        for name, row in metadata.items()
-                        if _base(row[2]) == _base(run["pdf_font"])
-                    ]
-                    if len(matches) != 1:
-                        raise ValueError(f"Choose a Scribus font explicitly for {run['pdf_font']}")
-                    name = matches[0]
+                warning = None
+                uncertainty = run.get("source_font_uncertainty")
+                try:
+                    if uncertainty and (not choice or choice["kind"] != "replacement"):
+                        raise ValueError(f"Uncertain PDF source font: {run['pdf_font']}")
+                    if choice:
+                        name = choice["scribus_name"]
+                        if name not in available:
+                            raise ValueError(f"Font unavailable in Scribus: {name}")
+                        if choice["kind"] == "original" and (
+                            name not in metadata
+                            or _base(metadata[name][2]) != _base(run["pdf_font"])
+                        ):
+                            raise ValueError(f"Original font name mismatch: {name}")
+                    else:
+                        matches = [
+                            name
+                            for name, row in metadata.items()
+                            if _base(row[2]) == _base(run["pdf_font"])
+                        ]
+                        if len(matches) != 1:
+                            raise ValueError(
+                                f"Choose a Scribus font explicitly for {run['pdf_font']}"
+                            )
+                        name = matches[0]
+                except ValueError as error:
+                    if not allow_fallback:
+                        raise
+                    warning = str(error)
+                    name = _fallback_font(available)
                 resolved[(page["pdf_page"], frame["id"], run["start"])] = name
                 entry = {
                     "page": page["pdf_page"],
                     "block": frame["id"],
                     "original": run["pdf_font"],
                     "scribus_name": name,
-                    "kind": choice["kind"] if choice else "original",
-                    "reason": choice["reason"] if choice else "Unique available PostScript name",
+                    "kind": "automatic_replacement"
+                    if warning
+                    else (choice["kind"] if choice else "original"),
+                    "reason": (
+                        warning
+                        + "; automatic available-font replacement. Review glyphs and wrapping."
+                        if warning
+                        else (choice["reason"] if choice else "Unique available PostScript name")
+                    ),
                 }
+                if uncertainty:
+                    entry["source_font_uncertainty"] = uncertainty
+                    entry["reason"] += (
+                        "; PDF source font unresolved for fragment "
+                        + uncertainty["fragment"]
+                        + "; candidate names: "
+                        + (", ".join(uncertainty["candidates"]) or "none")
+                    )
                 if entry not in log:
                     log.append(entry)
     return resolved, log
+
+
+def _draw_frame(scribus, page, frame, resolved, resources=None):
+    x0, y0, x1, y1 = frame["bbox"]
+    name = scribus.createText(x0, y0, x1 - x0, y1 - y0, frame["id"])
+    scribus.setText(frame["text"], name)
+    scribus.setTextDistances(0, 0, 0, 0, name)
+    scribus.setFirstLineOffset(scribus.FLOP_REALGLYPHHEIGHT, name)
+    if resources is None:
+        resources = {"styles": {}, "colors": set()}
+    # Exact values only: do not round away intentional layout differences.
+    key = (frame["line_spacing"], frame["first_indent"], frame.get("alignment", "left"))
+    if key not in resources["styles"]:
+        style = "dl-" + frame["id"]
+        scribus.createParagraphStyle(
+            name=style,
+            linespacingmode=0,
+            linespacing=key[0],
+            firstindent=key[1],
+            gapbefore=0,
+            gapafter=0,
+            alignment=1 if key[2] == "center" else 0,
+        )
+        resources["styles"][key] = style
+    style = resources["styles"][key]
+    scribus.setParagraphStyle(style, name)
+    if frame["runs"]:
+        first = frame["runs"][0]
+        base_font = resolved[(page["pdf_page"], frame["id"], first["start"])]
+        base_size = first["size"]
+        scribus.setFont(base_font, name)
+        scribus.setFontSize(base_size, name)
+    for run in frame["runs"]:
+        scribus.selectText(run["start"], run["length"], name)
+        # The whole frame already has the base font and size. Only override
+        # differences; compare against that base, not the preceding run.
+        font = resolved[(page["pdf_page"], frame["id"], run["start"])]
+        if font != base_font:
+            scribus.setFont(font, name)
+        if run["size"] != base_size:
+            scribus.setFontSize(run["size"], name)
+        color = run["color"]
+        color_name = "dl-color-" + str(color)
+        if color not in resources["colors"]:
+            scribus.defineColorRGB(color_name, (color >> 16) & 255, (color >> 8) & 255, color & 255)
+            resources["colors"].add(color)
+        scribus.setTextColor(color_name, name)
+    scribus.selectText(0, 0, name)
+    return bool(scribus.textOverflows(name))
 
 
 def import_plan(scribus, plan_file):
@@ -96,7 +196,8 @@ def import_plan(scribus, plan_file):
     issues = list(plan["issues"])
     for layer in ("Images", "Vectors", "Text"):
         scribus.createLayer(layer)
-        scribus.setLayerLocked(layer, False)
+        # Scribus assigns this flag to isEditable despite the API name.
+        scribus.setLayerLocked(layer, True)
     overflow_count = 0
     for index, page in enumerate(plan["pages"], 1):
         scribus.gotoPage(index)
@@ -114,38 +215,7 @@ def import_plan(scribus, plan_file):
                 scribus.setScaleImageToFrame(True, False, name)
         scribus.setActiveLayer("Text")
         for frame in page["texts"]:
-            x0, y0, x1, y1 = frame["bbox"]
-            name = scribus.createText(x0, y0, x1 - x0, y1 - y0, frame["id"])
-            scribus.setText(frame["text"], name)
-            scribus.setTextDistances(0, 0, 0, 0, name)
-            scribus.setFirstLineOffset(scribus.FLOP_REALGLYPHHEIGHT, name)
-            style = "dl-" + frame["id"]
-            scribus.createParagraphStyle(
-                name=style,
-                linespacingmode=0,
-                linespacing=frame["line_spacing"],
-                firstindent=frame["first_indent"],
-                gapbefore=0,
-                gapafter=0,
-                alignment=0,
-            )
-            scribus.setParagraphStyle(style, name)
-            if frame["runs"]:
-                first = frame["runs"][0]
-                scribus.setFont(resolved[(page["pdf_page"], frame["id"], first["start"])], name)
-                scribus.setFontSize(first["size"], name)
-            for run in frame["runs"]:
-                scribus.selectText(run["start"], run["length"], name)
-                scribus.setFont(resolved[(page["pdf_page"], frame["id"], run["start"])], name)
-                scribus.setFontSize(run["size"], name)
-                color = run["color"]
-                color_name = "dl-color-" + str(color)
-                scribus.defineColorRGB(
-                    color_name, (color >> 16) & 255, (color >> 8) & 255, color & 255
-                )
-                scribus.setTextColor(color_name, name)
-            scribus.selectText(0, 0, name)
-            if scribus.textOverflows(name):
+            if _draw_frame(scribus, page, frame, resolved):
                 overflow_count += 1
                 issues.append(
                     f"Page {page['pdf_page']}, {frame['id']}: text overflow; "
@@ -207,7 +277,8 @@ def _summary_text(summary):
 
 def main():
     try:
-        import scribus
+        # Provided by the embedded Scribus interpreter, not the project venv.
+        import scribus  # pyright: ignore[reportMissingImports]
     except ImportError:
         print("Run inside Scribus: Script > Execute Script")
         return 1

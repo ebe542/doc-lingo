@@ -54,6 +54,10 @@ class Scribus:
 
     def __init__(self):
         self.calls = []
+        self.dialog_result = ""
+
+    def fileDialog(self, *args, **kwargs):
+        return self.dialog_result
 
     def getFontNames(self):
         return ["Example Regular", "Helvetica Bold"]
@@ -109,19 +113,20 @@ def test_prepare_and_import_records_fonts_assets_and_overflows(inputs, tmp_path)
     assert placed[1:] == tuple(vector["placement_origin"])
     assert ("setActiveLayer", ("Images",)) in scribus.calls
     assert ("setActiveLayer", ("Vectors",)) in scribus.calls
-    assert ("setLayerLocked", ("Images", False)) in scribus.calls
+    assert ("setLayerLocked", ("Images", True)) in scribus.calls
     assert any(call[0] == "setFont" for call in scribus.calls)
     assert scribus.calls[-1] == ("openDoc", (str(output),))
     assert before == {str(p): p.read_bytes() for p in layout.rglob("*") if p.is_file()}
     with pytest.raises(FileExistsError):
         import_plan(scribus, plan_path)
     with pytest.raises(FileExistsError):
-        prepare_scribus(*inputs, destination)
+        prepare_scribus(source, layout, groups, mapping, destination)
     assert not list(tmp_path.glob(".scribus-plan-*"))
 
 
 def test_missing_font_fails_before_document_creation(inputs, tmp_path):
-    plan = prepare_scribus(*inputs, tmp_path / "out")
+    source, layout, groups, mapping = inputs
+    plan = prepare_scribus(source, layout, groups, mapping, tmp_path / "out")
     scribus = Scribus()
     scribus.getFontNames = lambda: []
     with pytest.raises(ValueError, match="Font unavailable"):
@@ -134,14 +139,15 @@ def test_missing_font_fails_before_document_creation(inputs, tmp_path):
 def test_completion_shows_overflows_replacements_and_report(
     inputs, tmp_path, monkeypatch, overflow
 ):
-    plan_path = prepare_scribus(*inputs, tmp_path / "out")
+    source, layout, groups, mapping = inputs
+    plan_path = prepare_scribus(source, layout, groups, mapping, tmp_path / "out")
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     # Repeated use of a replacement in another frame must not inflate the count.
     duplicate = dict(plan["pages"][0]["texts"][0], id="duplicate-frame")
     plan["pages"][0]["texts"].append(duplicate)
     plan_path.write_text(json.dumps(plan), encoding="utf-8")
     scribus = Scribus()
-    scribus.fileDialog = lambda *args: str(plan_path)
+    scribus.dialog_result = str(plan_path)
     scribus.textOverflows = lambda name: overflow
     monkeypatch.setitem(sys.modules, "scribus", scribus)
     assert import_main() == 0
@@ -157,7 +163,8 @@ def test_completion_shows_overflows_replacements_and_report(
 
 
 def test_changed_asset_fails_before_document_creation(inputs, tmp_path):
-    path = prepare_scribus(*inputs, tmp_path / "out")
+    source, layout, groups, mapping = inputs
+    path = prepare_scribus(source, layout, groups, mapping, tmp_path / "out")
     plan = json.loads(path.read_text(encoding="utf-8"))
     (path.parent / next(iter(plan["assets"]))).write_bytes(b"changed")
     scribus = Scribus()
@@ -180,7 +187,7 @@ def test_stale_evidence_rejected(inputs, tmp_path, changed):
         manifest = layout / "manifest.json"
         manifest.write_bytes(manifest.read_bytes() + b"\n")
     with pytest.raises(ValueError):
-        prepare_scribus(*inputs, tmp_path / "out")
+        prepare_scribus(source, layout, groups, mapping, tmp_path / "out")
     assert not (tmp_path / "out").exists()
 
 

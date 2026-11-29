@@ -5,7 +5,9 @@ import pytest
 from doc_lingo.pdf_layout.grouping import group_page
 
 
-def fragment(identifier, text, x, y, right, *, line=0, block=0, size=10, direction=(1, 0)):
+def fragment(
+    identifier, text, x, y, right, *, line=0, block=0, size: float = 10.0, direction=(1, 0)
+):
     return {
         "id": identifier,
         "kind": "text_fragment",
@@ -171,4 +173,39 @@ def test_first_line_indent_is_explicit_layout_metadata():
     result = group(
         fragment("a", "First", 22, 20, 100), fragment("b", "Second", 10, 33, 100, line=1)
     )
-    assert result["blocks"][0]["layout"] == {"line_lefts": [22, 10], "first_line_indent": 12}
+    assert result["blocks"][0]["layout"] == {
+        "line_lefts": [22, 10],
+        "alignment": "left",
+        "first_line_indent": 12,
+    }
+
+
+def test_centered_label_crosses_engine_blocks():
+    a = fragment("a", "Label first line", 10, 20, 110, block=0)
+    b = fragment("b", "Second", 30, 32, 90, block=1)
+    for item in [a, b]:
+        item["source"]["font"] = "Example-Regular"
+    result = group(a, b)
+    assert len(result["blocks"]) == 1
+    block = result["blocks"][0]
+    assert block["fragment_ids"] == ["a", "b"]
+    assert block["bbox"] == [10, 10, 110, 32]
+    assert block["layout"]["alignment"] == "center"
+    assert block["layout"]["first_line_indent"] == 0
+
+
+@pytest.mark.parametrize("change", ["column", "heading", "spacing", "list"])
+def test_centered_label_keeps_distinct_boundaries(change):
+    a = fragment("a", "Label", 10, 20, 110)
+    b = fragment("b", "Second", 30, 32, 90, block=1)
+    for item in [a, b]:
+        item["source"]["font"] = "Example-Regular"
+    if change == "column":
+        b["source"]["bbox"] = [130, 22, 190, 32]
+    elif change == "heading":
+        a["source"]["font"] = "Example-Bold"
+    elif change == "spacing":
+        b["source"]["origin"][1] = 50
+    else:
+        b["text"] = "- New item"
+    assert len(group(a, b)["blocks"]) == 2

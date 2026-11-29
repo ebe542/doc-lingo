@@ -15,7 +15,7 @@ def _hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _text_frame(block, lines, objects, fonts, mapping):
+def _text_frame(block, lines, objects, fonts, mapping, *, allow_uncertain_fonts=False):
     text, runs = "", []
     for line_id in block["line_ids"]:
         line = lines[line_id]
@@ -31,6 +31,7 @@ def _text_frame(block, lines, objects, fonts, mapping):
                 raise ValueError(f"{fid}: grouped text no longer matches source fragment")
             cursor = start + len(value)
             font_id = fragment["font_id"]
+            uncertainty = None
             if font_id is None:
                 alias = mapping.get("fragment_fonts", {}).get(fragment["source"]["font"])
                 candidates = [
@@ -38,10 +39,19 @@ def _text_frame(block, lines, objects, fonts, mapping):
                     for fid in fragment["font_candidates"]
                     if _base_name(fonts[fid]["pdf_name"]) == alias
                 ]
-                if len(candidates) != 1:
+                if len(candidates) == 1:
+                    font_id = candidates[0]
+                elif not allow_uncertain_fonts:
                     raise ValueError(f"{fid}: explicitly resolve the uncertain source font")
-                font_id = candidates[0]
-            original = fonts[font_id]["pdf_name"]
+                else:
+                    uncertainty = {
+                        "fragment": fid,
+                        "source_name": fragment["source"]["font"],
+                        "candidates": [fonts[c]["pdf_name"] for c in fragment["font_candidates"]],
+                    }
+            original = (
+                fonts[font_id]["pdf_name"] if font_id is not None else fragment["source"]["font"]
+            )
             choice = mapping.get("fonts", {}).get(_base_name(original))
             if choice is not None and (
                 choice.get("kind") not in {"original", "replacement"}
@@ -55,6 +65,7 @@ def _text_frame(block, lines, objects, fonts, mapping):
                         "start": offset + start,
                         "length": len(value),
                         "font_id": font_id,
+                        **({"source_font_uncertainty": uncertainty} if uncertainty else {}),
                         "pdf_font": original,
                         "choice": choice,
                         "size": fragment["source"]["size"],
@@ -78,6 +89,7 @@ def _text_frame(block, lines, objects, fonts, mapping):
         "fragment_ids": block["fragment_ids"],
         "line_spacing": median(steps) if steps else selected_lines[0]["size"] * 1.2,
         "first_indent": block["layout"]["first_line_indent"],
+        "alignment": block["layout"].get("alignment", "left"),
     }
 
 

@@ -76,7 +76,8 @@ def export_catalog(scribus, destination):
 
 def main():
     try:
-        import scribus
+        # Provided by the embedded Scribus interpreter, not the project venv.
+        import scribus  # pyright: ignore[reportMissingImports]
     except ImportError:
         print("Run this script inside Scribus: Script > Execute Script.")
         return 1

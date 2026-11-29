@@ -1,9 +1,9 @@
 # doc-lingo
 
-Experimental PDF layout extraction is documented in [PDF layout evidence](docs/pdf-layout.md).
-It exports JSON objects, images, vector paths and font metadata, with separately
-reviewable text grouping. The [first Scribus export experiment](docs/scribus-export.md)
-builds editable text frames and graphics from this evidence; translation comes later.
+The experimental [PDF book export](docs/pdf-book-export.md) prepares complete books
+for Scribus with readable font, text-block and layout reports. Unsupported pages
+remain as original-page images; translation comes later. Technical extraction
+evidence is described separately in [PDF layout evidence](docs/pdf-layout.md).
 
 A Python library and CLI for translating documents while preserving their structure
 and formatting.
