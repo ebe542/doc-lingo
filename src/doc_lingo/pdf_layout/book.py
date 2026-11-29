@@ -179,6 +179,10 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                         frames = []
                         graphics = []
                     for graphic in graphics:
+                        if graphic.get("warning"):
+                            notes.append(
+                                f"- PDF page {number}, {graphic['id']}: {graphic['warning']}"
+                            )
                         raster = graphic.get("rasterization")
                         if raster:
                             notes.append(

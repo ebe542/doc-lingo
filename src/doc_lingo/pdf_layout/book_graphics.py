@@ -11,6 +11,34 @@ RASTER_DPI = 288
 MAX_RASTER_PIXELS = 64_000_000
 
 
+def _marker_background(path, rect, traces):
+    """Accept only a flat, opaque rectangle painted behind the complete symbol."""
+    import pymupdf
+
+    items = path.get("items", [])
+    if (
+        path.get("type") != "f"
+        or path.get("fill") is None
+        or path.get("fill_opacity", 1) != 1
+        or path.get("level", 0) != 0
+        or len(items) != 1
+        or items[0][0] != "re"
+    ):
+        return False
+    background = pymupdf.Rect(items[0][1])
+    # Leave space for raster antialiasing at the symbol crop boundary.
+    if not background.contains(
+        pymupdf.Rect(rect.x0 - 0.5, rect.y0 - 0.5, rect.x1 + 0.5, rect.y1 + 0.5)
+    ):
+        return False
+    sequences = [
+        trace["seqno"]
+        for trace in traces
+        if "seqno" in trace and rect.intersects(pymupdf.Rect(trace["bbox"]))
+    ]
+    return bool(sequences) and path.get("seqno", float("inf")) < min(sequences)
+
+
 def prepare_graphics(pdf_page, page, group, paths, evidence, root):
     import pymupdf
 
@@ -25,16 +53,36 @@ def prepare_graphics(pdf_page, page, group, paths, evidence, root):
         for obj in page["objects"]:
             if obj["id"] not in members and rect.intersects(pymupdf.Rect(obj["source"]["bbox"])):
                 raise ValueError("A list symbol overlaps other content and cannot be isolated.")
-        if any(
-            "rect" in path
+        overlaps = [
+            path
+            for path in paths
+            if "rect" in path
             and path["type"] not in {"clip", "group"}
             and rect.intersects(pymupdf.Rect(path["rect"]))
-            for path in paths
-        ):
-            raise ValueError("A list symbol overlaps a graphic and cannot be isolated.")
+        ]
+        if overlaps:
+            traces = pdf_page.get_texttrace()
+            if not all(_marker_background(path, rect, traces) for path in overlaps):
+                raise ValueError("A list symbol overlaps a graphic and cannot be isolated.")
         name = f"assets/page-{number}-marker-{index}.png"
         pdf_page.get_pixmap(clip=rect, matrix=pymupdf.Matrix(4, 4), alpha=True).save(root / name)
-        graphics.append({"kind": "image", "file": name, "bbox": block["bbox"], "id": block["id"]})
+        graphics.append(
+            {
+                "kind": "image",
+                "file": name,
+                "bbox": block["bbox"],
+                "id": block["id"],
+                "role": "list_marker",
+                **(
+                    {
+                        "warning": "List symbol retained with its opaque background; "
+                        "inspect crop edges."
+                    }
+                    if overlaps
+                    else {}
+                ),
+            }
+        )
     for index, obj in enumerate(page["objects"]):
         if obj["kind"] == "image":
             name = f"assets/page-{number}-image-{index}.png"

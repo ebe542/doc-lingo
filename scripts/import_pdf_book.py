@@ -109,7 +109,9 @@ def _import_graphic(scribus, root, page, graphic, path):
             if not ({row[0] for row in scribus.getPageItems()} - before):
                 raise RuntimeError("SVG import created no objects")
         else:
-            scribus.setActiveLayer("Images")
+            scribus.setActiveLayer(
+                "List symbols" if graphic.get("role") == "list_marker" else "Images"
+            )
             name = scribus.createImage(x0, y0, x1 - x0, y1 - y0, graphic["id"])
             scribus.loadImage(path, name)
             scribus.setScaleImageToFrame(True, False, name)
@@ -163,7 +165,7 @@ def import_book(scribus, directory):
         len(decisions),
     ):
         raise RuntimeError("Scribus could not create the book")
-    for layer in ("Original pages", "Images", "Vectors", "Editable text"):
+    for layer in ("Original pages", "Images", "Vectors", "List symbols", "Editable text"):
         scribus.createLayer(layer)
         # Scribus assigns this flag to isEditable despite the API name.
         scribus.setLayerLocked(layer, True)
@@ -183,6 +185,10 @@ def import_book(scribus, directory):
                 f"PDF page {page['pdf_page']}: {warning}" for warning in page.get("warnings", [])
             )
             for graphic in page.get("graphics", []):
+                if graphic.get("warning"):
+                    issues.append(
+                        f"PDF page {page['pdf_page']}, {graphic['id']}: {graphic['warning']}"
+                    )
                 raster = graphic.get("rasterization")
                 if raster:
                     issues.append(

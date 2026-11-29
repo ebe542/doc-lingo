@@ -724,3 +724,70 @@ def test_centered_and_left_frames_do_not_share_paragraph_style():
         }
         _draw_frame(api, {"pdf_page": 1}, frame, {}, resources)
     assert [style["alignment"] for style in styles] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    "change", ["none", "front", "transparent", "stroke", "edge", "clipped", "no_trace"]
+)
+def test_marker_background_requires_opaque_enclosing_shape_behind_text(change):
+    from doc_lingo.pdf_layout.book_graphics import _marker_background
+
+    path = {
+        "type": "f",
+        "fill": [1, 1, 0],
+        "fill_opacity": 1,
+        "items": [("re", [0, 0, 100, 100], 1)],
+        "level": 0,
+        "seqno": 1,
+    }
+    traces = [{"bbox": [20, 20, 25, 30], "seqno": 2}]
+    if change == "front":
+        path["seqno"] = 3
+    elif change == "transparent":
+        path["fill_opacity"] = 0.5
+    elif change == "stroke":
+        path["type"] = "s"
+    elif change == "edge":
+        path["items"] = [("re", [22, 0, 100, 100], 1)]
+    elif change == "clipped":
+        path["level"] = 1
+    elif change == "no_trace":
+        traces = []
+    assert _marker_background(path, pymupdf.Rect(20, 20, 25, 30), traces) is (change == "none")
+
+
+def test_marker_on_background_keeps_separate_asset_and_upper_layer(tmp_path):
+    from doc_lingo.pdf_layout.book_graphics import prepare_graphics
+    from scripts.import_pdf_book import _import_graphic
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / ".internal").mkdir()
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=100, height=100)
+        page.draw_rect((5, 5, 90, 90), color=None, fill=(1, 1, 0))
+        page.insert_text((20, 30), "o", fontsize=10)
+        span = page.get_text("dict")["blocks"][0]["lines"][0]["spans"][0]
+        box = list(span["bbox"])
+        obj = {"id": "symbol", "kind": "text_fragment", "source": {"bbox": box}}
+        group = {
+            "blocks": [
+                {"id": "marker", "kind": "list_marker", "bbox": box, "fragment_ids": ["symbol"]}
+            ]
+        }
+        graphics = prepare_graphics(
+            page,
+            {"pdf_page": 1, "objects": [obj]},
+            group,
+            page.get_cdrawings(extended=True),
+            tmp_path,
+            tmp_path,
+        )
+    marker = next(g for g in graphics if g.get("role") == "list_marker")
+    assert "opaque background" in marker["warning"]
+    assert any(g["kind"] == "vector" for g in graphics)
+    pixmap = pymupdf.Pixmap(str(tmp_path / marker["file"]))
+    assert pixmap.pixel(0, 0)[:3] == (255, 255, 0)
+    api = Scribus()
+    api.gotoPage(1)
+    _import_graphic(api, tmp_path, {"pdf_page": 1}, marker, str(tmp_path / marker["file"]))
+    assert ("setActiveLayer", ("List symbols",)) in api.calls

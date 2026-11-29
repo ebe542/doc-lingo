@@ -247,3 +247,13 @@ Joined labels keep original line breaks and the union of their source bounds.
 The import uses centered paragraph alignment with zero first-line indentation;
 left-aligned paragraphs retain their existing behavior. No frame enlargement or
 font shrinking occurs. Review diagram labels and neighboring headings visually.
+
+### List symbols on background panels
+
+A list-symbol crop may include a plain opaque rectangular background if the
+rectangle fully encloses it with a small raster margin and was painted before
+all text intersecting the crop. The source background remains in the vector layer;
+the small symbol crop is placed on the `List symbols` layer above vectors and
+below editable text. Notes identify these crops for inspection of seams and colors.
+This is not transparent glyph extraction. Translucent, clipped, foreground or
+partially intersecting shapes, and overlaps with other text/images, remain rejected.

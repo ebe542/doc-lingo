@@ -4,6 +4,9 @@
 
 ### Added
 
+- Retain list symbols on enclosing opaque background panels as small image
+  assets above vectors, with reported crop limitations and paint-order checks.
+
 - Prepare complete PDF books for Scribus with readable font, text and layout
   reports, preserved source evidence, and on-demand page fallbacks for unsupported
   content. Keep text editable with reported replacement fonts, uncertain source
