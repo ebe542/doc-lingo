@@ -106,6 +106,8 @@ def _centered(lines):
 
 
 def _joins(previous, current, group):
+    if previous.get("isolated") or current.get("isolated"):
+        return False
     size = max(previous["size"], current["size"], 1)
     if not previous["horizontal"] or not current["horizontal"]:
         return False
@@ -144,18 +146,20 @@ def _joins(previous, current, group):
     return previous["bbox"][2] >= max(right, current["bbox"][2]) - 2 * size
 
 
-def group_page(page):
+def group_page(page, *, isolated_fragment_ids=()):
     """Return derived lines and candidate paragraphs with complete fragment provenance.
 
     Engine boundaries may be crossed by marked lists and aligned centered labels.
     No cross-page reading order, dehyphenation or semantic classification is inferred.
     """
+    isolated = set(isolated_fragment_ids)
     buckets = defaultdict(list)
     fragments = [o for o in page["objects"] if o["kind"] == "text_fragment"]
     if len({f["id"] for f in fragments}) != len(fragments):
         raise ValueError("Duplicate text fragment IDs")
     for fragment in fragments:
-        buckets[fragment["engine_block"]].append(fragment)
+        key = (fragment["engine_block"], fragment["id"] if fragment["id"] in isolated else None)
+        buckets[key].append(fragment)
     lines = []
     for parts in (row for block in buckets.values() for row in _visual_rows(block)):
         ordered = (
@@ -183,6 +187,8 @@ def group_page(page):
             run.append(part)
         if run:
             lines.append(_line(run, f"{page['id']}-line-{len(lines):05d}"))
+    for line in lines:
+        line["isolated"] = any(fid in isolated for fid in line["fragment_ids"])
     for previous, line in zip(lines, lines[1:], strict=False):
         size = max(line["size"], 1)
         if (
@@ -236,6 +242,7 @@ def group_page(page):
         "algorithm": ALGORITHM,
         "id": page["id"],
         "pdf_page": page["pdf_page"],
+        "isolated_fragment_ids": sorted(isolated),
         "lines": lines,
         "blocks": blocks,
         "warnings": [

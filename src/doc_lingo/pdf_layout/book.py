@@ -38,6 +38,52 @@ def _raw_blocks(page):
     ]
 
 
+def _has_regular_baseline_peer(fragment, objects):
+    source = fragment["source"]
+    size = source["size"]
+    baseline = source["origin"][1]
+
+    for other in objects:
+        if (
+            other["kind"] != "text_fragment"
+            or other["id"] == fragment["id"]
+            or other["engine_block"] != fragment["engine_block"]
+            or not other["text"].strip()
+        ):
+            continue
+
+        peer = other["source"]
+        if peer.get("flags", 0) & 1:
+            continue
+
+        if (
+            abs(peer["size"] - size) <= 0.08 * size
+            and abs(peer["origin"][1] - baseline) <= 0.2 * size
+        ):
+            return True
+
+    return False
+
+
+def _group_book_page(page):
+    """Keep inline raised text and its line neighbors in separate source-sized frames."""
+    objects = page["objects"]
+    affected_lines = {
+        (obj["engine_block"], obj["engine_line"])
+        for obj in objects
+        if obj["kind"] == "text_fragment"
+        and obj["source"].get("flags", 0) & 1
+        and not _has_regular_baseline_peer(obj, objects)
+    }
+    isolated = {
+        obj["id"]
+        for obj in objects
+        if obj["kind"] == "text_fragment"
+        and (obj["engine_block"], obj["engine_line"]) in affected_lines
+    }
+    return group_page(page, isolated_fragment_ids=isolated)
+
+
 def _reason(pdf_page, page, groups, paths):
     if page["rotation"]:
         return "Rotated page; original page appearance retained."
@@ -59,8 +105,15 @@ def _reason(pdf_page, page, groups, paths):
         if obj["kind"] != "text_fragment" or obj["id"] in marker_ids:
             continue
         source = obj["source"]
-        if source.get("flags", 0) & 1 or source.get("alpha", 255) != 255:
-            return "Raised or transparent text requires original page preservation."
+        if (
+            source.get("flags", 0) & 1
+            and obj["id"] not in groups.get("isolated_fragment_ids", [])
+            and not _has_regular_baseline_peer(obj, page["objects"])
+        ):
+            return "Raised text requires original page preservation."
+
+        if source.get("alpha", 255) != 255:
+            return "Transparent text requires original page preservation."
         if any(ord(c) > 0xFFFF or 0xE000 <= ord(c) <= 0xF8FF for c in obj["text"]):
             return "Special characters require original page preservation."
     for trace in pdf_page.get_texttrace():
@@ -71,6 +124,12 @@ def _reason(pdf_page, page, groups, paths):
 
 def _layout_warnings(pdf_page, group):
     warnings = []
+    if group.get("isolated_fragment_ids"):
+        warnings.append(
+            f"{len(group['isolated_fragment_ids'])} text fragments on raised-text lines "
+            "retained in separate editable frames at original bounds. "
+            "They are not linked superscript text; review baselines and overflow."
+        )
     links = pdf_page.get_links()
     if links:
         warnings.append(
@@ -150,7 +209,7 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                         page = _page(pdf, pdf_page, evidence, fonts, False)
                         _json(evidence / "pages" / f"page-{number:04d}.json", page)
                         blocks = _raw_blocks(page)
-                        group = group_page(page)
+                        group = _group_book_page(page)
                         _json(internal / f"groups-{number:04d}.json", group)
                         paths = json.loads(
                             (evidence / page["graphics_file"]).read_text(encoding="utf-8")

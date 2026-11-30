@@ -257,3 +257,24 @@ the small symbol crop is placed on the `List symbols` layer above vectors and
 below editable text. Notes identify these crops for inspection of seams and colors.
 This is not transparent glyph extraction. Translucent, clipped, foreground or
 partially intersecting shapes, and overlaps with other text/images, remain rejected.
+
+### Raised-text classification
+
+A raised-text flag alone does not require a page image when another nonempty,
+non-raised text fragment in the same extraction block supports the same baseline
+and size. The size tolerance is 8% of the flagged fragment's size; the baseline
+tolerance is 20%. This geometric exception retains the original positions and
+sizes and does not implement inline superscript positioning. It can accommodate
+headings aligned with ordinary text beside larger chapter numbers.
+
+Without such a peer, book preparation isolates every text fragment on the affected
+extraction line into its own frame. Original fragment bounds, font sizes and text
+are retained; neighboring fragments are separated too so the raised character's
+space is not collapsed. This preserves editable visual placement, not linked inline
+superscript semantics: moving or editing the surrounding text does not move the
+raised frame automatically. Notes identify pages requiring baseline/overflow review.
+The table remains a collection of text frames and graphics, not a native editable
+Scribus table with semantic cells. Other unsupported content can still cause fallback.
+Transparent text remains a separate rejection even for isolated raised fragments.
+Synthetic checks cover the distinction; representative visual review is required
+before treating the exception as verified for a document.

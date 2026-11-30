@@ -766,7 +766,9 @@ def test_marker_on_background_keeps_separate_asset_and_upper_layer(tmp_path):
         page = pdf.new_page(width=100, height=100)
         page.draw_rect((5, 5, 90, 90), color=None, fill=(1, 1, 0))
         page.insert_text((20, 30), "o", fontsize=10)
-        span = page.get_text("dict")["blocks"][0]["lines"][0]["spans"][0]
+        text_data = page.get_text("dict")
+        assert isinstance(text_data, dict)
+        span = text_data["blocks"][0]["lines"][0]["spans"][0]
         box = list(span["bbox"])
         obj = {"id": "symbol", "kind": "text_fragment", "source": {"bbox": box}}
         group = {
@@ -791,3 +793,245 @@ def test_marker_on_background_keeps_separate_asset_and_upper_layer(tmp_path):
     api.gotoPage(1)
     _import_graphic(api, tmp_path, {"pdf_page": 1}, marker, str(tmp_path / marker["file"]))
     assert ("setActiveLayer", ("List symbols",)) in api.calls
+
+
+@pytest.mark.parametrize(
+    ("flags", "alpha", "expected"),
+    [
+        (0, 255, None),
+        (1, 255, "Raised text requires original page preservation."),
+        (0, 128, "Transparent text requires original page preservation."),
+        (1, 128, "Raised text requires original page preservation."),
+    ],
+)
+def test_raised_and_transparent_text_have_distinct_reasons(flags, alpha, expected):
+    pdf = SimpleNamespace(
+        first_annot=None,
+        first_widget=None,
+        get_links=lambda: [],
+        get_texttrace=lambda: [],
+    )
+    page = {
+        "rotation": 0,
+        "paint_log": [{"kind": "fill-text"}],
+        "objects": [
+            {
+                "id": "text",
+                "kind": "text_fragment",
+                "engine_block": 0,
+                "text": "Example",
+                "source": {
+                    "flags": flags,
+                    "alpha": alpha,
+                    "size": 10.0,
+                    "origin": [20.0, 30.0],
+                },
+            }
+        ],
+    }
+    groups = {
+        "lines": [{"horizontal": True}],
+        "blocks": [],
+    }
+
+    assert _reason(pdf, page, groups, []) == expected
+
+
+@pytest.mark.parametrize(
+    ("peer_size", "peer_y", "peer_block", "peer_flags", "expected"),
+    [
+        (10.0, 30.0, 0, 0, True),  # gleiche Größe und Grundlinie
+        (10.5, 31.0, 0, 0, True),  # innerhalb der Toleranzen
+        (14.0, 30.0, 0, 0, False),  # andere Schriftgröße
+        (10.0, 34.0, 0, 0, False),  # andere Grundlinie
+        (10.0, 30.0, 1, 0, False),  # anderer Extraktionsblock
+        (10.0, 30.0, 0, 1, False),  # ebenfalls als hochgestellt markiert
+    ],
+)
+def test_regular_baseline_peer(peer_size, peer_y, peer_block, peer_flags, expected):
+    from doc_lingo.pdf_layout.book import _has_regular_baseline_peer
+
+    raised = {
+        "id": "raised",
+        "kind": "text_fragment",
+        "engine_block": 0,
+        "text": "Heading",
+        "source": {
+            "flags": 1,
+            "size": 10.0,
+            "origin": [20.0, 30.0],
+        },
+    }
+    peer = {
+        "id": "peer",
+        "kind": "text_fragment",
+        "engine_block": peer_block,
+        "text": "42",
+        "source": {
+            "flags": peer_flags,
+            "size": peer_size,
+            "origin": [120.0, peer_y],
+        },
+    }
+
+    assert _has_regular_baseline_peer(raised, [raised, peer]) is expected
+    assert not _has_regular_baseline_peer(raised, [raised])
+
+
+@pytest.mark.parametrize(
+    ("alpha", "expected"),
+    [
+        (255, None),
+        (128, "Transparent text requires original page preservation."),
+    ],
+)
+def test_baseline_peer_does_not_bypass_transparency(alpha, expected):
+    pdf = SimpleNamespace(
+        first_annot=None,
+        first_widget=None,
+        get_links=lambda: [],
+        get_texttrace=lambda: [],
+    )
+    objects = [
+        {
+            "id": "heading",
+            "kind": "text_fragment",
+            "engine_block": 0,
+            "text": "Heading",
+            "source": {
+                "flags": 1,
+                "alpha": alpha,
+                "size": 10.0,
+                "origin": [20.0, 30.0],
+            },
+        },
+        {
+            "id": "page-number",
+            "kind": "text_fragment",
+            "engine_block": 0,
+            "text": "42",
+            "source": {
+                "flags": 0,
+                "alpha": 255,
+                "size": 10.0,
+                "origin": [120.0, 30.0],
+            },
+        },
+    ]
+    page = {
+        "rotation": 0,
+        "paint_log": [{"kind": "fill-text"}],
+        "objects": objects,
+    }
+    groups = {"lines": [{"horizontal": True}], "blocks": []}
+
+    assert _reason(pdf, page, groups, []) == expected
+
+
+@pytest.mark.parametrize("alpha", [255, 128])
+def test_inline_raised_fragments_keep_source_geometry_and_transparency_check(alpha):
+    from copy import deepcopy
+
+    from doc_lingo.pdf_layout.book import _group_book_page, _layout_warnings
+    from doc_lingo.pdf_layout.scribus_plan import _text_frame
+
+    objects = []
+    for identifier, text, box, size, baseline, flags in [
+        ("left", "Text", [10, 20, 35, 30], 10, 28, 0),
+        ("raised", "a", [35, 17, 39, 23], 6, 22, 1),
+        ("right", " suffix", [39, 20, 70, 30], 10, 28, 0),
+    ]:
+        objects.append(
+            {
+                "id": identifier,
+                "kind": "text_fragment",
+                "text": text,
+                "engine_block": 0,
+                "engine_line": 0,
+                "direction": [1, 0],
+                "writing_mode": 0,
+                "font_id": "font",
+                "font_candidates": [],
+                "source": {
+                    "bbox": box,
+                    "origin": [box[0], baseline],
+                    "size": size,
+                    "font": "Example",
+                    "flags": flags,
+                    "alpha": alpha if flags else 255,
+                },
+            }
+        )
+    page = {
+        "id": "page-0001",
+        "pdf_page": 1,
+        "rotation": 0,
+        "objects": objects,
+        "paint_log": [{"kind": "fill-text"}],
+    }
+    original = deepcopy(page)
+    grouped = _group_book_page(page)
+    assert page == original
+    assert set(grouped["isolated_fragment_ids"]) == {"left", "raised", "right"}
+    assert len(grouped["blocks"]) == 3
+    lines = {line["id"]: line for line in grouped["lines"]}
+    by_id = {obj["id"]: obj for obj in objects}
+    for block in grouped["blocks"]:
+        (identifier,) = block["fragment_ids"]
+        frame = _text_frame(block, lines, by_id, {"font": {"pdf_name": "Example"}}, {})
+        assert frame["text"] == by_id[identifier]["text"]
+        assert frame["bbox"] == by_id[identifier]["source"]["bbox"]
+        assert frame["runs"][0]["size"] == by_id[identifier]["source"]["size"]
+    pdf = SimpleNamespace(
+        first_annot=None, first_widget=None, get_links=lambda: [], get_texttrace=lambda: []
+    )
+    assert _reason(pdf, page, grouped, []) == (
+        None if alpha == 255 else "Transparent text requires original page preservation."
+    )
+    assert "separate editable frames" in _layout_warnings(pdf, grouped)[0]
+
+
+def test_book_preparation_and_import_keep_inline_raised_text(tmp_path, monkeypatch):
+    import doc_lingo.pdf_layout.book as module
+
+    source = tmp_path / "raised.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=200, height=100)
+        page.insert_text((20, 40), "Text", fontsize=10)
+        page.insert_text((43, 36), "a", fontsize=6)
+        page.insert_text((48, 40), "suffix", fontsize=10)
+        pdf.save(source)
+    original_page = module._page
+    extracted_fragments = {}
+
+    def extract(*args):
+        page = original_page(*args)
+        for obj in page["objects"]:
+            if obj["kind"] == "text_fragment":
+                obj["engine_block"] = 0
+                obj["engine_line"] = 0
+                obj["source"]["flags"] = 1 if obj["text"] == "a" else 0
+                extracted_fragments[obj["id"]] = obj
+        return page
+
+    monkeypatch.setattr(module, "_page", extract)
+    root = prepare_book(source, tmp_path / "out")
+    plan = json.loads((root / ".internal/book-plan.json").read_text(encoding="utf-8"))
+    page = plan["pages"][0]
+    assert page["reason"] is None
+    assert len(page["texts"]) == len(extracted_fragments)
+    frame_ids = [frame["fragment_ids"][0] for frame in page["texts"]]
+    assert len(set(frame_ids)) == len(frame_ids)
+    assert set(frame_ids) == set(extracted_fragments)
+    assert any(obj["text"] == "a" for obj in extracted_fragments.values())
+    for frame in page["texts"]:
+        assert len(frame["fragment_ids"]) == 1
+        original = extracted_fragments[frame["fragment_ids"][0]]
+        assert frame["text"] == original["text"]
+        assert frame["bbox"] == list(original["source"]["bbox"])
+        assert all(run["size"] == original["source"]["size"] for run in frame["runs"])
+    assert not (root / page["fallback"]).exists()
+    api = Scribus()
+    import_book(api, root)
+    assert list(api.items[1].values()) == ["text"] * len(extracted_fragments)
+    assert "separate editable frames" in (root / "Notes.md").read_text(encoding="utf-8")

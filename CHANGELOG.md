@@ -4,6 +4,10 @@
 
 ### Added
 
+- Retain flagged raised text when same-block regular text supports its baseline
+  and size; preserve inline raised fragments and their line neighbors in separate
+  source-sized editable frames while retaining transparency checks.
+
 - Retain list symbols on enclosing opaque background panels as small image
   assets above vectors, with reported crop limitations and paint-order checks.
 
