@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "coordinate_system": {
+    "unit": "pt",
+    "origin": "top-left",
+    "x_direction": "right",
+    "y_direction": "down"
+  },
+  "pages": [
+    {
+      "number": 1,
+      "width": 595.0,
+      "height": 842.0
+    },
+    {
+      "number": 2,
+      "width": 595.0,
+      "height": 842.0
+    }
+  ],
+  "regions": [
+    {
+      "id": "layout-000001",
+      "page": 1,
+      "bbox": [72.0, 80.0, 420.0, 110.0],
+      "source_refs": ["text-000001"],
+      "text_runs": [
+        {
+          "source_ref": "text-000001",
+          "bbox": [72.0, 80.0, 420.0, 110.0],
+          "font_id": "font-000001",
+          "font_size": 18.0,
+          "color": "#000000"
+        }
+      ]
+    },
+    {
+      "id": "layout-000002",
+      "page": 1,
+      "bbox": [72.0, 125.0, 500.0, 160.0],
+      "source_refs": ["text-000002", "text-000003"],
+      "text_runs": [
+        {
+          "source_ref": "text-000002",
+          "bbox": [72.0, 125.0, 500.0, 140.0],
+          "font_id": "font-000001",
+          "font_size": 11.0,
+          "color": "#000000"
+        },
+        {
+          "source_ref": "text-000003",
+          "bbox": [72.0, 145.0, 300.0, 160.0],
+          "font_id": null,
+          "font_size": null,
+          "color": null
+        }
+      ]
+    }
+  ]
+}

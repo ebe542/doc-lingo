@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Book content",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "blocks"],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    }
+  },
+  "$defs": {
+    "nonBlankString": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "references": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonBlankString"
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "source_refs", "layout_refs"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "type": {
+          "enum": ["heading", "paragraph", "unknown"]
+        },
+        "text": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reason": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "source_refs": {
+          "$ref": "#/$defs/references",
+          "minItems": 1
+        },
+        "layout_refs": {
+          "$ref": "#/$defs/references"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "type": {"const": "heading"},
+            "reason": false
+          },
+          "required": ["text", "level"]
+        },
+        {
+          "properties": {
+            "type": {"const": "paragraph"},
+            "level": false,
+            "reason": false
+          },
+          "required": ["text"]
+        },
+        {
+          "properties": {
+            "type": {"const": "unknown"},
+            "level": false
+          },
+          "required": ["reason"]
+        }
+      ]
+    }
+  }
+}

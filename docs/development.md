@@ -1,5 +1,9 @@
 # Developer guide
 
+For the planned PDF publishing architecture, delivery sequence and acceptance
+gates, see [Book publishing workflow](publishing-workflow.md). Existing modules
+remain in place until an executable integration step requires a change.
+
 ## Working agreement
 
 This is a productive learning project. Discuss each proposed commit with the

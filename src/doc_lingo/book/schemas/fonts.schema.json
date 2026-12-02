@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Book font inventory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "fonts"],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/font"
+      }
+    }
+  },
+  "$defs": {
+    "nonBlankString": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "optionalName": {
+      "type": ["string", "null"],
+      "pattern": "\\S"
+    },
+    "font": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source_name",
+        "family",
+        "style",
+        "embedded",
+        "subset",
+        "identification"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "source_name": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "family": {
+          "$ref": "#/$defs/optionalName"
+        },
+        "style": {
+          "$ref": "#/$defs/optionalName"
+        },
+        "embedded": {
+          "type": ["boolean", "null"]
+        },
+        "subset": {
+          "type": ["boolean", "null"]
+        },
+        "identification": {
+          "enum": ["metadata", "inferred", "unknown"]
+        }
+      }
+    }
+  }
+}

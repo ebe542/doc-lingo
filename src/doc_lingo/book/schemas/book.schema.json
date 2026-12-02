@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Book manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "book_id",
+    "language",
+    "source",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "book_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "sha256", "page_count"],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "page_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content", "fonts", "layout"],
+      "properties": {
+        "content": {
+          "$ref": "#/$defs/fileReference"
+        },
+        "fonts": {
+          "$ref": "#/$defs/fileReference"
+        },
+        "layout": {
+          "$ref": "#/$defs/fileReference"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "fileReference": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

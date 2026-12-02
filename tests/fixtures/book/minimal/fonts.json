@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "fonts": [
+    {
+      "id": "font-000001",
+      "source_name": "ABCDEF+ExampleSerif-Regular",
+      "family": "Example Serif",
+      "style": "Regular",
+      "embedded": true,
+      "subset": true,
+      "identification": "metadata"
+    },
+    {
+      "id": "font-000002",
+      "source_name": "UnidentifiedFont",
+      "family": null,
+      "style": null,
+      "embedded": null,
+      "subset": null,
+      "identification": "unknown"
+    }
+  ]
+}

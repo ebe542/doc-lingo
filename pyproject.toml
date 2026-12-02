@@ -15,6 +15,7 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
 ]
 dependencies = [
+  "jsonschema>=4.26,<5",
   "markdown-it-py>=4.2,<5",
   "python-dotenv>=1,<2",
 ]
@@ -29,16 +30,15 @@ Repository = "https://github.com/ebe542/doc-lingo"
 doc-lingo = "doc_lingo.interfaces.cli:main"
 
 [project.optional-dependencies]
-pdf = ["PyMuPDF>=1.26,<2", "fonttools>=4.55,<5"]
-awesome = [
-  "awesome-align==0.1.7",
-  "torch>=2.12,<2.14",
-  "huggingface-hub>=1,<2",
-]
 alignment = [
   "simalign==0.4",
   "torch>=2.12,<2.14",
   "transformers>=5,<6",
+]
+awesome = [
+  "awesome-align==0.1.7",
+  "torch>=2.12,<2.14",
+  "huggingface-hub>=1,<2",
 ]
 dev = [
   "fonttools>=4.55,<5",
@@ -53,6 +53,7 @@ local = [
   "torch>=2.12,<2.14",
   "transformers>=5,<6",
 ]
+pdf = ["PyMuPDF>=1.26,<2", "fonttools>=4.55,<5"]
 release = [
   "build>=1,<2",
   "twine>=6,<7",

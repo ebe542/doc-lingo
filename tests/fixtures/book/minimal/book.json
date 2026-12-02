@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "book_id": "book-example",
+  "language": "en",
+  "source": {
+    "filename": "example.pdf",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "page_count": 2
+  },
+  "files": {
+    "content": "content.json",
+    "fonts": "fonts.json",
+    "layout": "layout.json"
+  }
+}

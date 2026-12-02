@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "blocks": [
+    {
+      "id": "block-000001",
+      "type": "heading",
+      "level": 1,
+      "text": "Introduction",
+      "source_refs": ["text-000001"],
+      "layout_refs": ["layout-000001"]
+    },
+    {
+      "id": "block-000002",
+      "type": "paragraph",
+      "text": "Machine learning identifies patterns in examples.",
+      "source_refs": ["text-000002", "text-000003"],
+      "layout_refs": ["layout-000002"]
+    },
+    {
+      "id": "block-000003",
+      "type": "unknown",
+      "reason": "The semantic role could not be determined.",
+      "source_refs": ["object-000004"],
+      "layout_refs": []
+    }
+  ]
+}

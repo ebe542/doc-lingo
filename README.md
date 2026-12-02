@@ -1,5 +1,10 @@
 # doc-lingo
 
+The planned [book publishing workflow](docs/publishing-workflow.md) separates PDF
+evidence, semantic book structure, translation and target layout. It introduces a
+versioned JSON contract and an HTML/CSS publishing experiment; these are planned
+extensions, not currently available PDF translation features.
+
 The experimental [PDF book export](docs/pdf-book-export.md) prepares complete books
 for Scribus with readable font, text-block and layout reports. Unsupported pages
 remain as original-page images; translation comes later. Technical extraction
