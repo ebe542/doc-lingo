@@ -12,6 +12,11 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--font-map", type=Path)
+    parser.add_argument("--font-session", type=Path, help="Phase 1 folder; rescan before layout")
+    parser.add_argument("--no-install", action="store_true", help="Skip font installation prompt")
+    parser.add_argument(
+        "--pages", type=int, nargs="+", help="Re-extract only these physical PDF pages"
+    )
     args = parser.parse_args(argv)
     last_width = 0
 
@@ -25,12 +30,41 @@ def main(argv=None):
             print(message, flush=True)
 
     try:
+        preferences = {}
+        selections = {}
+        automatic = {}
+        if args.font_session:
+            from doc_lingo.pdf_layout.font_acquisition import load_session, refresh_fonts
+            from doc_lingo.pdf_layout.font_automatic import automatic_fonts
+            from doc_lingo.pdf_layout.font_install import offer_installation
+            from doc_lingo.pdf_layout.font_selection import validated_choices
+
+            load_session(args.font_session, args.source)
+            selections = validated_choices(args.font_session)
+            fonts = refresh_fonts(
+                args.font_session,
+                alternatives=True,
+                on_status=status,
+                selected_names=selections,
+            )
+            if not args.no_install:
+                offer_installation(fonts)
+            automatic = automatic_fonts(fonts)
+            preferences = {
+                row["name"]: row["source"]["postscript_name"]
+                for row in fonts["fonts"]
+                if row.get("files") and row["source"].get("kind") == "replacement"
+            }
         result = prepare_book(
             args.source,
             args.output,
             font_map=args.font_map,
             on_progress=lambda n, total: print(f"Preparing page {n}/{total}", flush=True),
             on_status=status,
+            font_preferences=preferences,
+            font_selections=selections,
+            automatic_fonts=automatic,
+            page_numbers=args.pages,
         )
     except KeyboardInterrupt:
         print("\nBook preparation cancelled.", file=sys.stderr)

@@ -4,6 +4,29 @@
 
 ### Added
 
+- Remove evidenced list-prefix spacing artifacts from derived PDF layouts while
+  preserving raw extraction, and support re-extracting selected physical pages.
+- Handle evidenced control prefixes inside visible list text spans, preserving
+  visible characters and rebuilding run offsets without changing raw evidence.
+
+- Separate resumable PDF font procurement from book layout preparation, with
+  readable acquisition reports, selected upstream desktop font downloads and
+  confirmed Windows user installation. Rescan before layout and prefer original
+  Scribus fonts over available catalog alternatives; retain reported fallbacks.
+- Explain possible local font identities using same-page PDF resources, embedded
+  name metadata and local family/style candidates. Add next actions and compact
+  page ranges to procurement reports, upgrading older analysis without discarding downloads.
+- Select local font candidates interactively, save source-bound choices and a
+  readable selection report, and verify selected font files again in Scribus.
+- Generate provisional font choices automatically for the first layout, with
+  evidence/style ordering, deterministic ambiguity reporting and available-font
+  fallback. Manual choices remain optional overrides after visual review.
+- Preserve automatic candidates, catalog preferences and manual font selections
+  when the book importer resolves fonts for individual pages.
+- Penalize contradictory family metadata and retain available same-name fonts
+  for duplicate PDF resources without claiming resolved resource identity.
+  Allow isolated trials to refresh automatic ranking from a matching font session.
+
 - Retain flagged raised text when same-block regular text supports its baseline
   and size; preserve inline raised fragments and their line neighbors in separate
   source-sized editable frames while retaining transparency checks.

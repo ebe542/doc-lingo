@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from .book_graphics import prepare_graphics
 from .extract import _json, _page
 from .grouping import group_page
+from .list_spacing import normalize_list_spacing
 from .scribus_plan import _text_frame
 
 
@@ -156,7 +157,18 @@ def _layout_warnings(pdf_page, group):
     return warnings
 
 
-def prepare_book(source, destination, *, font_map=None, on_progress=None, on_status=None):
+def prepare_book(
+    source,
+    destination,
+    *,
+    font_map=None,
+    on_progress=None,
+    on_status=None,
+    font_preferences=None,
+    font_selections=None,
+    automatic_fonts=None,
+    page_numbers=None,
+):
     """Prepare every page. Scribus performs font preflight and SLA creation later."""
     import pymupdf
 
@@ -174,6 +186,13 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
     with pymupdf.open(stream=data, filetype="pdf") as pdf:
         if not pdf.is_pdf or pdf.needs_pass or not len(pdf):
             raise ValueError("A readable, unencrypted PDF with pages is required")
+        selected_pages = (
+            list(range(1, len(pdf) + 1)) if page_numbers is None else sorted(set(page_numbers))
+        )
+        if not selected_pages or any(
+            type(n) is not int or not 1 <= n <= len(pdf) for n in selected_pages
+        ):
+            raise ValueError("Select physical PDF pages within the source document")
         with TemporaryDirectory(prefix=".book-export-", dir=destination.parent) as tmp:
             root = Path(tmp) / "book"
             internal = root / ".internal"
@@ -196,9 +215,8 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                     "Line boundaries are represented by line breaks. "
                     "PDF text extraction is not semantic formula reconstruction.\n\n"
                 )
-                for page_index in range(len(pdf)):
-                    number = page_index + 1
-                    pdf_page = pdf.load_page(page_index)
+                for number in selected_pages:
+                    pdf_page = pdf.load_page(number - 1)
                     if on_progress:
                         on_progress(number, len(pdf))
                     size = [pdf_page.rect.width, pdf_page.rect.height]
@@ -209,6 +227,18 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                         page = _page(pdf, pdf_page, evidence, fonts, False)
                         _json(evidence / "pages" / f"page-{number:04d}.json", page)
                         blocks = _raw_blocks(page)
+                        page, spacing_removed = normalize_list_spacing(
+                            page, pdf_page.get_texttrace()
+                        )
+                        spacing_repairs = page.get("list_spacing_repairs", [])
+                        if spacing_removed or spacing_repairs:
+                            _json(
+                                internal / f"spacing-{number:04d}.json",
+                                {
+                                    "omitted_fragment_ids": spacing_removed,
+                                    "repaired_fragments": spacing_repairs,
+                                },
+                            )
                         group = _group_book_page(page)
                         _json(internal / f"groups-{number:04d}.json", group)
                         paths = json.loads(
@@ -217,6 +247,13 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                         reason = _reason(pdf_page, page, group, paths)
                         if reason is None:
                             warnings = _layout_warnings(pdf_page, group)
+                            if spacing_removed or spacing_repairs:
+                                warnings.append(
+                                    f"{len(spacing_removed) + len(spacing_repairs)} "
+                                    "list-prefix spacing artifacts omitted "
+                                    "from editable text using PDF character evidence. "
+                                    "Original extraction retained."
+                                )
                             objects = {o["id"]: o for o in page["objects"]}
                             lines = {line["id"]: line for line in group["lines"]}
                             frames = [
@@ -300,6 +337,9 @@ def prepare_book(source, destination, *, font_map=None, on_progress=None, on_sta
                     "pages": pages,
                     "assets": assets,
                     "fonts": list(fonts.values()),
+                    "font_preferences": font_preferences or {},
+                    "font_selections": font_selections or {},
+                    "automatic_fonts": automatic_fonts or {},
                 },
             )
             with (root / "Fonts.md").open("w", encoding="utf-8", newline="\n") as report:

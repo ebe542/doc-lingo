@@ -91,6 +91,19 @@ class Scribus:
         return lambda *args, **kwargs: self.calls.append((name, args))
 
 
+def test_preparation_can_reextract_selected_physical_pages(book, tmp_path):
+    root = prepare_book(book, tmp_path / "out", page_numbers=[2])
+    plan = json.loads((root / ".internal/book-plan.json").read_text(encoding="utf-8"))
+    assert [p["pdf_page"] for p in plan["pages"]] == [2]
+    evidence = root / ".internal/extraction/pages"
+    assert [p.name for p in evidence.iterdir()] == ["page-0002.json"]
+    assert (root / "assets/source.pdf").read_bytes() == book.read_bytes()
+    for invalid in ([], [0], [4]):
+        with pytest.raises(ValueError, match="physical PDF pages"):
+            prepare_book(book, tmp_path / "invalid", page_numbers=invalid)
+    assert not (tmp_path / "invalid").exists()
+
+
 def test_complete_book_has_reports_and_internal_evidence(book, tmp_path):
     progress = []
     statuses = []
@@ -414,11 +427,98 @@ def test_book_without_any_fonts_stops_before_document_creation(book, tmp_path):
     assert not (root / "Book.sla").exists()
 
 
+@pytest.mark.parametrize("mode", ["automatic", "catalog", "manual"])
+def test_full_book_import_preserves_font_decisions(book, tmp_path, mode):
+    font_file = tmp_path / "candidate.ttf"
+    font_file.write_bytes(b"synthetic font identity for Scribus API fake")
+    identity = {
+        "postscript_name": "Candidate-Regular",
+        "sha256": _sha256_file(font_file),
+        "file": str(font_file),
+        "face_index": 0,
+    }
+    options = {}
+    if mode == "automatic":
+        options["automatic_fonts"] = {
+            "Helvetica": [
+                {
+                    **identity,
+                    "reason": "Matching family and style names",
+                    "tied": False,
+                }
+            ]
+        }
+    elif mode == "catalog":
+        options["font_preferences"] = {"Helvetica": "Candidate-Regular"}
+    else:
+        options["font_selections"] = {"Helvetica": identity}
+    root = prepare_book(book, tmp_path / "out", **options)
+
+    class FontAPI(Scribus):
+        def getFontNames(self):
+            return ["Candidate Regular", "Noto Sans Regular"]
+
+        def getXFontNames(self):
+            return [("Candidate Regular", "Candidate", "Candidate-Regular", 0, 0, str(font_file))]
+
+    api = FontAPI()
+    import_book(api, root)
+    imported = json.loads((root / ".internal/book-import.json").read_text(encoding="utf-8"))
+    assert imported["font_choices"]
+    assert {row["scribus_name"] for row in imported["font_choices"]} == {"Candidate Regular"}
+    assert any(call[0] == "setFont" and call[1][0] == "Candidate Regular" for call in api.calls)
+    report = (root / "Fonts.md").read_text(encoding="utf-8")
+    assert "Candidate Regular" in report
+    assert "Noto Sans Regular" not in report
+
+
 def test_fallback_font_selection_is_stable():
     from scripts.import_scribus_layout import _fallback_font
 
     assert _fallback_font({"Z Regular", "A Bold", "B Regular"}) == "B Regular"
     assert _fallback_font({"Z Bold", "A Bold"}) == "A Bold"
+
+
+def test_trial_can_refresh_automatic_ranking_without_changing_source(book, tmp_path):
+    from scripts.prepare_pdf_book_trial import prepare_trial
+
+    root = prepare_book(book, tmp_path / "full")
+    before = (root / ".internal/book-plan.json").read_bytes()
+    session = tmp_path / "session"
+    (session / ".internal").mkdir(parents=True)
+    state = {
+        "schema_version": 1,
+        "kind": "pdf_font_session",
+        "source_sha256": _sha256_file(book),
+        "fonts": [
+            {
+                "name": "Example",
+                "identity_candidates": [
+                    {
+                        "face": {
+                            "postscript_name": "Example-Regular",
+                            "family": "Example",
+                            "style": "Regular",
+                            "sha256": "font-hash",
+                            "face_index": 0,
+                        },
+                        "reasons": ["Family and style names correspond"],
+                    }
+                ],
+            }
+        ],
+    }
+    path = session / ".internal/font-session.json"
+    path.write_text(json.dumps(state), encoding="utf-8")
+    trial = prepare_trial(root, tmp_path / "trial", [1], font_session=session)
+    plan = json.loads((trial / ".internal/book-plan.json").read_text(encoding="utf-8"))
+    assert plan["automatic_fonts"]["Example"][0]["postscript_name"] == "Example-Regular"
+    assert (root / ".internal/book-plan.json").read_bytes() == before
+    state["source_sha256"] = "wrong"
+    path.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(ValueError, match="different PDF"):
+        prepare_trial(root, tmp_path / "rejected", [1], font_session=session)
+    assert not (tmp_path / "rejected").exists()
 
 
 def test_isolated_trial_keeps_physical_page_numbers(book, tmp_path):

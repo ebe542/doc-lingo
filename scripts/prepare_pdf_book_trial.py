@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from scripts.import_scribus_layout import _asset
 
 
-def prepare_trial(source, destination, pages):
+def prepare_trial(source, destination, pages, *, font_session=None):
     source, destination = Path(source).resolve(), Path(destination).resolve()
     if destination.exists():
         raise FileExistsError(destination)
@@ -29,6 +29,12 @@ def prepare_trial(source, destination, pages):
         raise ValueError("Asset path must remain inside the trial package")
     # Verify before publication; never copy the aborted import's outputs or diagnostics.
     verified = {name: _asset(source, name, plan["assets"]) for name in sorted(assets)}
+    if font_session:
+        from doc_lingo.pdf_layout.font_acquisition import load_session
+        from doc_lingo.pdf_layout.font_automatic import automatic_fonts
+
+        state = load_session(font_session, verified["assets/source.pdf"])
+        plan["automatic_fonts"] = automatic_fonts(state)
     with TemporaryDirectory(prefix=".book-trial-", dir=destination.parent) as temporary:
         root = Path(temporary) / "trial"
         (root / ".internal").mkdir(parents=True)
@@ -72,8 +78,13 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--pages", type=int, nargs="+", required=True)
+    parser.add_argument(
+        "--font-session",
+        type=Path,
+        help="Recompute automatic ranking from the saved font inventory",
+    )
     args = parser.parse_args(argv)
-    result = prepare_trial(args.source, args.output, args.pages)
+    result = prepare_trial(args.source, args.output, args.pages, font_session=args.font_session)
     print(f"Book trial prepared: {result}")
     print("Run scripts/import_pdf_book.py inside Scribus and select this folder.")
     return 0

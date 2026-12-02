@@ -109,7 +109,7 @@ def _same_name(pdf_name, face):
 
 def _name_parts(name):
     """Conservative naming heuristic, not a font identity or metric comparison."""
-    compact = re.sub(r"[\s_-]+", "", _base_name(name or "")).casefold()
+    compact = re.sub(r"[\s_,\-]+", "", _base_name(name or "")).casefold()
     traits = {}
     suffixes = (
         ("semibold", "weight", "demi"),
@@ -121,6 +121,7 @@ def _name_parts(name):
         ("italic", "slant", "italic"),
         ("normal", "weight", "regular"),
         ("roman", "weight", "regular"),
+        ("medium", "weight", "medium"),
         ("light", "weight", "light"),
         ("black", "weight", "black"),
         ("heavy", "weight", "heavy"),
@@ -138,6 +139,9 @@ def _name_parts(name):
                 break
         else:
             break
+    # Candidate lookup only. Do not globally discard Std/Pro/vendor suffixes:
+    # distinct families and versions can legitimately use them.
+    compact = {"courierstd": "courierstandard"}.get(compact, compact)
     return compact, (
         traits.get("weight", "regular"),
         traits.get("width", "normal"),

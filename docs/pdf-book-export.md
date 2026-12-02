@@ -5,6 +5,10 @@ with readable font, text and layout reports. It does not translate the book.
 
 ## Prepare
 
+For the two-phase acquisition workflow, start with
+[PDF font procurement](pdf-font-procurement.md). Use `--font-session` below only
+when you explicitly want to continue from font acquisition into layout preparation.
+
 From Git Bash with the project environment active:
 
 ```bash
@@ -14,7 +18,29 @@ python -m scripts.prepare_pdf_book input.pdf --output book-export
 The destination must be new and its parent must exist. Progress is printed for
 every page. Optionally add `--font-map font-map.json` using the mapping format in
 [Scribus export](scribus-export.md). Original fonts are preferred when no explicit
-replacement is supplied. This command does not install or download fonts.
+replacement is supplied. Without `--font-session`, this command does not install
+or download fonts. With a font session it rescans fonts, attempts supported
+alternatives and offers installation; `--no-install` suppresses the prompt.
+
+Use `--pages 2 5` to re-extract only selected physical PDF pages with the current
+layout rules. Physical page numbers remain in reports and the full source PDF
+is retained. Unlike `prepare_pdf_book_trial`, this performs fresh extraction and
+grouping; it is useful when testing changes to those rules on a small sample.
+
+The derived layout omits synthetic list-prefix padding before the first visible
+text. A separate control-only prefix is omitted only when the PDF character trace
+at the same font/origin contains whitespace overlapping that text start. This
+avoids exporting non-displayable control artifacts and allows aligned list
+continuations to group normally. Raw extraction and original text reports remain
+unchanged; omitted fragment IDs stay in internal diagnostics and layout warnings
+summarize the correction. No arbitrary control-character deletion or general
+paragraph merging is performed.
+
+The same evidence check handles a control prefix embedded in a visible text span.
+It compares horizontal character bounds as well as font and origin, so a real
+letter painted at the same origin is retained. Only the derived prefix is removed;
+text-run offsets and bounds are rebuilt from retained characters. Ambiguous traces
+remain unchanged, and partial repairs are recorded separately from omitted spans.
 
 The final page counter does not mean preparation has finished. Asset checksums,
 plan/report writing and publication follow. These stages are displayed explicitly;

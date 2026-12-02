@@ -148,7 +148,7 @@ def import_book(scribus, directory):
     for page in plan["pages"]:
         reason, resolved, log = page["reason"], {}, []
         if reason is None:
-            resolved, log = _resolve_fonts(scribus, {"pages": [page]}, allow_fallback=True)
+            resolved, log = _resolve_fonts(scribus, {**plan, "pages": [page]}, allow_fallback=True)
         font_log.extend(log)
         decisions.append({"page": page, "reason": reason, "resolved": resolved})
     # The installed API does not expose per-page resizing. Preserve scale on a common canvas.

@@ -2,7 +2,9 @@
 
 Sources checked on 2026-11-08. These are acquisition pages, not automatic
 downloads or proof that a current retail font is identical to the PDF's version.
-Install fonts yourself, rerun the local font report, and record any substitution.
+The [two-phase procurement workflow](pdf-font-procurement.md) can acquire a small
+catalog of free desktop fonts and offer installation. Other fonts still require
+manual acquisition. Rerun the local font report and record any substitution.
 The manual Scribus font catalog is optional troubleshooting, not a prerequisite.
 
 ## Font family lookup examples

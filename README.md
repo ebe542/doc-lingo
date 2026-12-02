@@ -4,6 +4,9 @@ The experimental [PDF book export](docs/pdf-book-export.md) prepares complete bo
 for Scribus with readable font, text-block and layout reports. Unsupported pages
 remain as original-page images; translation comes later. Technical extraction
 evidence is described separately in [PDF layout evidence](docs/pdf-layout.md).
+The [two-phase font workflow](docs/pdf-font-procurement.md) acquires supported
+desktop fonts, offers Windows user installation, and refreshes font choices before
+layout preparation. Missing sources and replacements remain visible in reports.
 
 A Python library and CLI for translating documents while preserving their structure
 and formatting.
