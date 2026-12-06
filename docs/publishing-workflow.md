@@ -7,14 +7,16 @@ book model and produce a readable publication. Reconstructing every detail of th
 original page is not the primary acceptance criterion. Content completeness,
 translation quality, editable review, and usable output take priority.
 
-This document defines the target architecture. The semantic book schema, OCR,
-XLIFF exchange, translation memory, and HTML/CSS publishing pipeline described
-below are planned, not current product capabilities. Existing TXT, Markdown and
-ODT translation remains available. The experimental PDF extraction, grouping,
-font analysis provides reusable evidence. Scribus work is paused while book
-reconstruction is developed. The maintainer implements and runs tests from the
-assistant's instructions; the assistant maintains documentation. Each section is
-reviewed together before proceeding.
+This document defines the target architecture. Versioned book schemas, validation,
+a PDF adapter, source-evidence checks, readable reports and an inclusive trial
+page range are implemented; see the [current reconstruction guide](book-reconstruction.md).
+Automatic semantic classification, OCR, XLIFF exchange, translation memory and
+HTML/CSS publication remain planned. Existing TXT, Markdown and ODT translation
+remains available separately.
+
+Scribus work is paused while book reconstruction is developed. The maintainer
+implements and runs tests from the assistant's instructions; the assistant
+maintains documentation. Each section is reviewed together before proceeding.
 
 ## Pipeline
 
@@ -47,7 +49,8 @@ Separate four concerns:
    reviewed text and their relation to a translation unit.
 4. **Presentation:** source appearance and independent target styles and layout rules.
 
-A book manifest should identify the schema version, book ID, source digest,
+The following describes the target model beyond the current four-document
+contract. A book manifest should identify the schema version, book ID, source digest,
 languages, ordered chapter files, asset index and layout index. Split large books
 into chapter files using the same node definitions; chapter boundaries must not
 change the data contract. A book without reliable chapters can initially use
@@ -133,7 +136,9 @@ fragments can be preserved initially; editable semantic formulas are a separate 
 
 ### 1. Executable book contract
 
-Create a minimal versioned schema, semantic validator and small synthetic book
+The initial manifest/content/font/layout contract and PDF adapter are implemented.
+The full semantic fixture below is still a target, not a description of current
+automatic classification. Create a minimal versioned schema, semantic validator and small synthetic book
 fixture containing a heading, paragraph, list, figure with caption and table.
 Verify round-trip persistence, stable references and clear rejection of invalid
 input. Document the mapping from current extraction evidence without moving all

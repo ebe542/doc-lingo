@@ -168,3 +168,26 @@ def test_does_not_claim_source_reference_resolution(book):
     book["content"]["blocks"][2]["source_refs"] = ["unresolved-source-object"]
 
     validate_book(**book)
+
+
+def test_accepts_explicit_page_selection(book):
+    book["manifest"]["selected_pages"] = [1]
+    book["layout"]["pages"] = book["layout"]["pages"][:1]
+
+    validate_book(**book)
+
+
+@pytest.mark.parametrize("selection", [[], [0], [3], [1, 1], [True]])
+def test_rejects_invalid_page_selection(book, selection):
+    book["manifest"]["selected_pages"] = selection
+
+    with pytest.raises(BookValidationError):
+        validate_book(**book)
+
+
+def test_rejects_layout_with_wrong_selected_page(book):
+    book["manifest"]["selected_pages"] = [2]
+    book["layout"]["pages"] = book["layout"]["pages"][:1]
+
+    with pytest.raises(BookValidationError, match="do not match selected_pages"):
+        validate_book(**book)

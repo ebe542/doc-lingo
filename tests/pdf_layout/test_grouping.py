@@ -209,3 +209,118 @@ def test_centered_label_keeps_distinct_boundaries(change):
     else:
         b["text"] = "- New item"
     assert len(group(a, b)["blocks"]) == 2
+
+
+@pytest.mark.parametrize("scale", [0.5, 1.0, 2.0])
+@pytest.mark.parametrize("middle_width", [480, 460, 450])
+def test_long_lines_allow_relative_width_variation(scale, middle_width):
+    result = group(
+        fragment(
+            "a",
+            "First line",
+            10 * scale,
+            20 * scale,
+            510 * scale,
+            size=10 * scale,
+        ),
+        fragment(
+            "b",
+            "Continued text",
+            10 * scale,
+            33 * scale,
+            (10 + middle_width) * scale,
+            line=1,
+            size=10 * scale,
+        ),
+        fragment(
+            "c",
+            "Still continuing",
+            10 * scale,
+            46 * scale,
+            510 * scale,
+            line=2,
+            size=10 * scale,
+        ),
+    )
+
+    assert len(result["blocks"]) == 1
+    assert result["blocks"][0]["fragment_ids"] == ["a", "b", "c"]
+    assert result["blocks"][0]["text"] == ("First line\nContinued text\nStill continuing")
+
+
+def test_first_line_can_be_slightly_shorter_than_following_line():
+    result = group(
+        fragment("a", "First line", 10, 20, 460),
+        fragment("b", "Continuation", 10, 33, 510, line=1),
+    )
+
+    assert [block["fragment_ids"] for block in result["blocks"]] == [["a", "b"]]
+
+
+def test_short_line_still_ends_wide_paragraph():
+    result = group(
+        fragment("a", "Full line", 10, 20, 510),
+        fragment("b", "Short ending.", 10, 33, 310, line=1),
+        fragment("c", "New paragraph", 10, 46, 510, line=2),
+    )
+
+    assert [block["fragment_ids"] for block in result["blocks"]] == [
+        ["a", "b"],
+        ["c"],
+    ]
+
+
+def test_narrow_text_keeps_font_size_tolerance():
+    result = group(
+        fragment("a", "First line", 10, 20, 110),
+        fragment("b", "Ending.", 10, 33, 85, line=1),
+        fragment("c", "New paragraph", 10, 46, 110, line=2),
+    )
+
+    assert [block["fragment_ids"] for block in result["blocks"]] == [
+        ["a", "b"],
+        ["c"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"y": 45},
+        {"x": 30},
+        {"block": 1},
+        {"size": 16},
+        {"text": "- New item"},
+        {"text": "2. Next item"},
+        {"direction": (0, 1)},
+    ],
+)
+def test_relative_width_does_not_override_other_boundaries(change):
+    parameters = {
+        "identifier": "b",
+        "text": "Second line",
+        "x": 10,
+        "y": 33,
+        "right": 510,
+        "line": 1,
+    }
+    parameters.update(change)
+
+    result = group(
+        fragment("a", "First line", 10, 20, 460),
+        fragment(**parameters),
+    )
+
+    assert len(result["blocks"]) == 2
+
+
+def test_wide_columns_are_not_joined_on_same_baseline():
+    result = group(
+        fragment("a", "Left column", 10, 20, 460),
+        fragment("b", "Right column", 550, 20, 1000),
+    )
+
+    assert [block["fragment_ids"] for block in result["blocks"]] == [
+        ["a"],
+        ["b"],
+    ]

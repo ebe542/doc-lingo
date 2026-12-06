@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from .extract import _json
 from .preview import _load
 
-ALGORITHM = "conservative-lines-v3"
+ALGORITHM = "conservative-lines-v4"
 
 
 def _marker(fragment):
@@ -141,9 +141,13 @@ def _joins(previous, current, group):
     )
     if overlap <= 0:
         return False
-    # A significantly shorter preceding line is evidence of a paragraph ending.
-    right = max(line["bbox"][2] for line in group)
-    return previous["bbox"][2] >= max(right, current["bbox"][2]) - 2 * size
+    # Judge short lines relative to both font size and candidate text width.
+    right = max(current["bbox"][2], *(line["bbox"][2] for line in group))
+    candidate_left = min(left, current["bbox"][0])
+    width = right - candidate_left
+    tolerance = max(2 * size, 0.10 * width)
+
+    return right - previous["bbox"][2] <= tolerance
 
 
 def group_page(page, *, isolated_fragment_ids=()):

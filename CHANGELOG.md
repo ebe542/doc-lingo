@@ -4,6 +4,17 @@
 
 ### Added
 
+- Reconstruct PDFs into validated book packages with immutable extraction/grouping
+  evidence and readable text-block, font and status reports. Keep semantic roles
+  explicitly unknown; do not translate, render or acquire fonts.
+- Support inclusive physical page ranges for reconstruction trials while retaining
+  original PDF page numbers and total page count.
+- Verify evidence manifest hashes, source identity claims, page references and
+  grouping links to extraction page bytes. Represent unnamed fonts as unknown and
+  expose control characters in reports without altering stored text.
+- Reduce fragmentation of long text lines with relative-width grouping tolerance
+  in `conservative-lines-v4`, retaining existing boundary guards.
+
 - Remove evidenced list-prefix spacing artifacts from derived PDF layouts while
   preserving raw extraction, and support re-extracting selected physical pages.
 - Handle evidenced control prefixes inside visible list text spans, preserving

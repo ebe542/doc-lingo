@@ -87,7 +87,7 @@ def test_rejects_missing_font_fields(inventory, field):
         ("id", ""),
         ("id", "   "),
         ("source_name", ""),
-        ("source_name", None),
+        ("source_name", 42),
         ("family", ""),
         ("family", "   "),
         ("family", 42),
@@ -112,7 +112,10 @@ def test_rejects_invalid_font_fields_with_location(inventory, field, value):
     assert "$.fonts[0]" in str(caught.value)
 
 
-@pytest.mark.parametrize("field", ["family", "style", "embedded", "subset"])
+@pytest.mark.parametrize(
+    "field",
+    ["source_name", "family", "style", "embedded", "subset"],
+)
 def test_accepts_explicitly_unknown_values(inventory, field):
     inventory["fonts"][0][field] = None
 

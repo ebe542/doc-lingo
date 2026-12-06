@@ -3,7 +3,7 @@
 import json
 from importlib.resources import files
 from math import isfinite
-from typing import TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
@@ -62,6 +62,7 @@ class _BookSource(TypedDict):
 
 class _BookManifest(TypedDict):
     source: _BookSource
+    selected_pages: NotRequired[list[int]]
 
 
 def _validate_schema(data: object, schema_name: str, label: str) -> None:
@@ -80,8 +81,17 @@ def _validate_schema(data: object, schema_name: str, label: str) -> None:
 
 
 def validate_manifest(manifest: object) -> None:
-    """Validate manifest structure without reading referenced files."""
+    """Validate manifest structure and optional physical page selection."""
     _validate_schema(manifest, "book.schema.json", "book manifest")
+    checked = cast(_BookManifest, manifest)
+    page_count = checked["source"]["page_count"]
+
+    for index, number in enumerate(checked.get("selected_pages", [])):
+        if number > page_count:
+            raise BookValidationError(
+                f"Invalid book manifest at $.selected_pages[{index}]: "
+                f"page {number} exceeds source page count {page_count}"
+            )
 
 
 def validate_content(content: object) -> None:
@@ -222,11 +232,13 @@ def validate_book(
 
     page_count = checked_manifest["source"]["page_count"]
     pages = checked_layout["pages"]
+    selected = checked_manifest.get("selected_pages")
+    expected_count = page_count if selected is None else len(selected)
 
-    if len(pages) != page_count:
+    if len(pages) != expected_count:
         raise BookValidationError(
             "Invalid book layout at $.pages: "
-            f"expected {page_count} pages from manifest, found {len(pages)}"
+            f"expected {expected_count} pages from manifest, found {len(pages)}"
         )
 
     for index, page in enumerate(pages):
@@ -235,6 +247,13 @@ def validate_book(
                 f"Invalid book layout at $.pages[{index}].number: "
                 f"expected a page number between 1 and {page_count}, "
                 f"found {page['number']}"
+            )
+
+    if selected is not None:
+        actual = {page["number"] for page in pages}
+        if actual != set(selected):
+            raise BookValidationError(
+                "Invalid book layout at $.pages: page numbers do not match selected_pages"
             )
 
     region_ids = {region["id"] for region in checked_layout["regions"]}

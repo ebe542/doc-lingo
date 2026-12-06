@@ -2,7 +2,9 @@
 
 For the planned PDF publishing architecture, delivery sequence and acceptance
 gates, see [Book publishing workflow](publishing-workflow.md). Existing modules
-remain in place until an executable integration step requires a change.
+remain in place until an executable integration step requires a change. The
+[current reconstruction guide](book-reconstruction.md) covers the implemented
+book contracts, PDF adapter, reports and inclusive page-range CLI.
 
 ## Working agreement
 
@@ -15,9 +17,11 @@ behavior, and validation steps. Agree on one small, coherent step at a time.
 - Keep commits focused and small enough to review and understand independently.
   Commit subjects must contain at most 50 characters, including the prefix.
   Documentation-only changes must preserve the runnable state of the project.
-- The maintainer writes the tests, runs validation, and creates commits. The
-  assistant explains the expected checks and supplies Git Bash commands; it does
-  not write or run tests, stage changes, commit, push, or tag on their behalf.
+- The maintainer applies implementation and test changes, runs validation, and
+  creates commits. The assistant supplies code, complete tests and Git Bash
+  commands as instructions, and edits English documentation directly. It does not
+  edit implementation/test files, run tests, stage, commit, push or tag unless
+  explicitly authorized. Review each section before advancing.
 - Discuss each commit before it is created, including its exact files and a
   proposed Conventional Commit message. Avoid blanket staging commands.
 - Create releases at agreed, useful milestones, not after every commit. Discuss

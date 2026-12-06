@@ -124,7 +124,7 @@ python -m scripts.preview_pdf_layout input.pdf \
   --output local-data/pdf-layout/group-preview-01
 ```
 
-The separate group manifest records the algorithm `conservative-lines-v2` and
+The separate group manifest records the grouping algorithm revision and
 the extraction manifest hash. Per-page files contain the original page JSON hash,
 derived lines and candidate paragraphs. Every group references its line IDs and
 original fragment IDs. Each text fragment belongs to exactly one candidate block.
@@ -132,7 +132,7 @@ Group IDs are deterministic for the same evidence and algorithm, not stable acro
 algorithm revisions. Image and vector objects remain in the original extraction.
 
 The rules retain engine block boundaries except for geometrically compatible
-continuations of separately marked list items. Within each engine block, visual
+continuations of separately marked list items and aligned centered labels. Within each engine block, visual
 rows are rebuilt by baseline proximity, independently of engine line numbers.
 Horizontal fragments are ordered by x position and joined only across
 small gaps and compatible baselines. Existing text is preserved; a space is
@@ -143,9 +143,17 @@ to the margin. New list markers, larger gaps, new indentation, short preceding
 lines and size changes end a candidate paragraph. Rotated/vertical fragments stay
 separate. Inline style changes do not by themselves split a line.
 
+The `conservative-lines-v4` rule treats a preceding line as short
+only when its right-edge deficit exceeds both twice the larger adjacent font size
+and 10 percent of the candidate text width. The width includes the current group
+and the incoming line. This reduces fragmentation of long, ragged-right lines
+without removing the existing spacing, indentation, list or engine-block guards.
+The percentage is a heuristic starting point, not a validated universal boundary.
+
 These are geometric heuristics, not semantic classification. Small captions,
 headings, code, tables or tightly spaced columns can still be grouped incorrectly.
-Distinct engine blocks outside marked lists are not joined even if they belong to the same paragraph.
+Distinct engine blocks outside marked lists and aligned centered labels are not
+joined even if they belong to the same paragraph.
 No cross-page merging, reading-order inference or hyphen removal is performed.
 Group text keeps line breaks, including `inspira-\ntion`; it is not yet a final
 translation input. Original character geometry remains available in the evidence.

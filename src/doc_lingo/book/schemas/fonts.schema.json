@@ -41,7 +41,7 @@
           "$ref": "#/$defs/nonBlankString"
         },
         "source_name": {
-          "$ref": "#/$defs/nonBlankString"
+          "$ref": "#/$defs/optionalName"
         },
         "family": {
           "$ref": "#/$defs/optionalName"

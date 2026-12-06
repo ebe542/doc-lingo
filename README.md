@@ -1,20 +1,20 @@
 # doc-lingo
 
-The planned [book publishing workflow](docs/publishing-workflow.md) separates PDF
-evidence, semantic book structure, translation and target layout. It introduces a
-versioned JSON contract and an HTML/CSS publishing experiment; these are planned
-extensions, not currently available PDF translation features.
-
-The experimental [PDF book export](docs/pdf-book-export.md) prepares complete books
-for Scribus with readable font, text-block and layout reports. Unsupported pages
-remain as original-page images; translation comes later. Technical extraction
-evidence is described separately in [PDF layout evidence](docs/pdf-layout.md).
-The [two-phase font workflow](docs/pdf-font-procurement.md) acquires supported
-desktop fonts, offers Windows user installation, and refreshes font choices before
-layout preparation. Missing sources and replacements remain visible in reports.
-
 A Python library and CLI for translating documents while preserving their structure
 and formatting.
+
+The experimental [book reconstruction workflow](docs/book-reconstruction.md)
+extracts a complete PDF or an inclusive test page range into a validated JSON book
+package with readable text-block, font and status reports. Text groups remain
+semantically unclassified; PDF translation and new PDF rendering are not yet part
+of this workflow. Fonts are documented, not acquired or installed.
+
+The [publishing architecture](docs/publishing-workflow.md) describes the longer-term
+path from book reconstruction through translation to a newly composed publication.
+Scribus work is currently set aside. The earlier [Scribus book export](docs/pdf-book-export.md)
+and [font procurement tools](docs/pdf-font-procurement.md) remain available as
+separate experiments. [PDF layout evidence](docs/pdf-layout.md) documents the
+underlying extraction and grouping.
 
 ## Status
 
