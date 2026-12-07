@@ -10,8 +10,9 @@ translation quality, editable review, and usable output take priority.
 This document defines the target architecture. Versioned book schemas, validation,
 a PDF adapter, source-evidence checks, readable reports and an inclusive trial
 page range are implemented; see the [current reconstruction guide](book-reconstruction.md).
-Automatic semantic classification, OCR, XLIFF exchange, translation memory and
-HTML/CSS publication remain planned. Existing TXT, Markdown and ODT translation
+Initial local paragraph/heading classification is also implemented. Independently
+repeatable reconstruction from stored evidence, document-wide semantic analysis,
+OCR, XLIFF exchange, translation memory and HTML/CSS publication remain planned. Existing TXT, Markdown and ODT translation
 remains available separately.
 
 Scribus work is paused while book reconstruction is developed. The maintainer
@@ -31,8 +32,12 @@ maintains documentation. Each section is reviewed together before proceeding.
 
 These are logical stages, not six mandatory passes over the PDF. Extraction can
 capture text and layout together. Later stages consume stored evidence rather
-than repeatedly extracting the source. Each stage must be independently restartable
-and record its input revisions, options and output version.
+than repeatedly extracting the source. Each stage must ultimately be independently restartable
+and record its input revisions, options and output version. The current book
+command still runs extraction through classification together. Its next step is
+to reconstruct repeatedly from a saved extraction snapshot, considering text,
+images and vector evidence together. Derived roles may be revised without
+changing source evidence. See [the reconstruction plan](book-reconstruction.md#next-step-independently-repeatable-reconstruction).
 
 ## Data contract
 

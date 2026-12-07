@@ -42,7 +42,7 @@
           "$ref": "#/$defs/nonBlankString"
         },
         "level": {
-          "type": "integer",
+          "type": ["integer", "null"],
           "minimum": 1
         },
         "reason": {

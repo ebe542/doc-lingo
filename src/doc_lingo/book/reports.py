@@ -53,6 +53,10 @@ def render_text_blocks(book: BookData) -> str:
                 f"- Type: {_inline(block['type'])}",
             ]
         )
+        if block["type"] == "heading":
+            level = block["level"]
+            label = str(level) if level is not None else "unknown"
+            sections.append(f"- Heading level: {label}")
 
         if "reason" in block:
             sections.append(f"- Reason: {_inline(block['reason'])}")

@@ -151,3 +151,17 @@ def test_accepts_identical_text_with_different_ids(content):
     content["blocks"].append(second)
 
     validate_content(content)
+
+
+def test_accepts_heading_with_unknown_level(content):
+    content["blocks"][0]["level"] = None
+
+    validate_content(content)
+
+
+@pytest.mark.parametrize("index", [1, 2])
+def test_unknown_level_is_not_allowed_on_other_block_types(content, index):
+    content["blocks"][index]["level"] = None
+
+    with pytest.raises(BookValidationError):
+        validate_content(content)

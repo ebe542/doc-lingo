@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
 
+from doc_lingo.book.classification import classify_group
 from doc_lingo.book.loading import _book_path, _read_json, load_book
 from doc_lingo.book.reports import render_text_blocks
 from doc_lingo.pdf_layout import extract_layout
@@ -82,15 +83,15 @@ def _convert_page(
 
     blocks: list[dict[str, Any]] = []
     regions: list[dict[str, Any]] = []
+    lines = {line["id"]: line for line in grouped["lines"]}
 
-    for group in grouped["blocks"]:
+    groups = grouped["blocks"]
+    for index, group in enumerate(groups):
+        following = groups[index + 1] if index + 1 < len(groups) else None
         region_id = f"layout-{group['id']}"
         block: dict[str, Any] = {
             "id": f"block-{group['id']}",
-            "type": "unknown",
-            "reason": (
-                f"Unclassified text group ({group['kind']}); reading order has not been verified."
-            ),
+            **classify_group(group, lines, following=following),
             "source_refs": group["fragment_ids"],
             "layout_refs": [region_id],
         }
@@ -279,7 +280,9 @@ def reconstruct_pdf(
             "# Reconstruction status\n\n"
             "This package is a provisional reconstruction, not a finished book.\n\n"
             "- Text groups retain their extracted line breaks.\n"
-            "- Semantic roles and reading order remain unverified.\n"
+            "- Paragraph and heading roles are geometric heuristics; "
+            "semantic roles and reading order remain unverified.\n"
+            "- Other semantic roles and reading order remain unverified.\n"
             "- Non-text objects follow text groups within each page's block list.\n"
             "- Images and vector drawings remain in the extraction evidence.\n"
             "- Vector drawings do not yet have semantic content blocks.\n"

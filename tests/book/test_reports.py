@@ -118,3 +118,16 @@ def test_displays_control_characters_without_changing_source(book, character):
     assert character not in report
     assert f"Before[U+{ord(character):04X}]after" in report
     assert content["blocks"][0]["text"] == original_text
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [(2, "2"), (None, "unknown")],
+)
+def test_reports_heading_level(book, level, expected):
+    content = cast(dict[str, Any], book.content)
+    content["blocks"][0]["level"] = level
+
+    report = render_text_blocks(book)
+
+    assert f"- Heading level: {expected}" in report

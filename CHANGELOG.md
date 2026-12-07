@@ -4,9 +4,14 @@
 
 ### Added
 
+- Assign provisional paragraph and heading roles from grouped PDF text without
+  changing text or geometry. Infer decimal numbering depth only after heading
+  detection; retain unknown heading levels as null and display them in reports.
+  Same-size headings and image-based list markers remain unresolved.
+
 - Reconstruct PDFs into validated book packages with immutable extraction/grouping
-  evidence and readable text-block, font and status reports. Keep semantic roles
-  explicitly unknown; do not translate, render or acquire fonts.
+  evidence and readable text-block, font and status reports. Do not translate,
+  render or acquire fonts.
 - Support inclusive physical page ranges for reconstruction trials while retaining
   original PDF page numbers and total page count.
 - Verify evidence manifest hashes, source identity claims, page references and

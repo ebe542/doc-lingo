@@ -5,9 +5,9 @@ and formatting.
 
 The experimental [book reconstruction workflow](docs/book-reconstruction.md)
 extracts a complete PDF or an inclusive test page range into a validated JSON book
-package with readable text-block, font and status reports. Text groups remain
-semantically unclassified; PDF translation and new PDF rendering are not yet part
-of this workflow. Fonts are documented, not acquired or installed.
+package with readable text-block, font and status reports. Local heuristics assign provisional
+paragraph and heading roles; uncertain content remains unknown. PDF translation
+and new PDF rendering are not yet part of this workflow. Fonts are documented, not acquired or installed.
 
 The [publishing architecture](docs/publishing-workflow.md) describes the longer-term
 path from book reconstruction through translation to a newly composed publication.

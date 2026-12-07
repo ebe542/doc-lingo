@@ -7,10 +7,9 @@ existing extraction and page-local grouping, then validates the resulting packag
 before publishing it. It does not translate, perform OCR, infer chapter hierarchy,
 or render a new PDF. Scribus is not used.
 
-Every automatically generated content block currently has type `unknown` and a
-reason. The data contract also supports `paragraph` and `heading`, but the PDF
-adapter does not yet assign these roles. Successful validation establishes data
-consistency, not correct semantics or verified reading order.
+The adapter assigns provisional `paragraph` and `heading` roles using local
+geometric hints. Other blocks retain `unknown` and a reason. Successful validation
+establishes data consistency, not correct semantics or verified reading order.
 
 ## Run from the repository root
 
@@ -94,12 +93,15 @@ claim that those attachments prove complete reconstruction.
 Book schemas use version `"1.0"`; existing extraction and grouping documents use
 their separate integer version `1`. The contracts remain experimental and
 unreleased. The current schema additions permit optional evidence/page selection
-and null source font names; they do not introduce a migration system.
+and null source font names or heading levels; they do not introduce a migration
+system. A heading must include `level`, but `null` explicitly means that its
+hierarchy level has not been determined.
 
 ## Readable reports
 
-Start with `Text-blocks.md`. It lists block IDs, physical PDF pages, type, reason
-and literal text. Text is fenced so Markdown-like source text is not interpreted
+Start with `Text-blocks.md`. It lists block IDs, physical PDF pages, type, the
+reason for unknown roles, heading levels where applicable and literal text.
+An undetermined heading level is displayed as `unknown`. Text is fenced so Markdown-like source text is not interpreted
 as markup. Control characters are displayed as `[U+XXXX]`; this affects only the
 report, not the stored source text. These labels expose extraction problems and
 do not recover missing characters. Blocks without a layout association show
@@ -159,6 +161,56 @@ Non-text objects follow text groups on each page. Images have unknown content
 blocks; vector drawings remain in evidence without semantic blocks. Tables,
 figures, captions, formulas and reading order are not semantically reconstructed.
 
+## Initial semantic classification
+
+Classification runs after grouping and does not change text, geometry or source
+references. It is intentionally limited to the following provisional rules:
+
+- A paragraph requires a left-aligned multiline `paragraph_candidate` group with
+  horizontal text lines, without recognized list markers or isolated fragments.
+- A heading requires one or two horizontal text lines and a directly following
+  paragraph candidate. Every heading line must be at least 1.2 times that body's
+  median line font size. The bounding boxes must overlap horizontally; the gap
+  must be nonnegative and no greater than three times the body font size.
+- Heading numbering is interpreted only after the heading test succeeds. Leading
+  decimal components such as `2`, `2.3` and `2.3.1` suggest levels 1, 2 and 3.
+  An unnumbered or otherwise unsupported prefix leaves `level` null. Numbering
+  alone never establishes the heading role.
+
+These are heuristics, not semantic proof. Same-size headings, including bold-only
+headings, are not recognized by the heading rule. Single-line text without the
+required context remains unknown; multiline text may instead qualify as a paragraph.
+Roman numerals, appendix lettering and chapter labels are not interpreted as levels.
+Code, tables, captions and unusual lists can still receive incorrect roles. Image
+bullets are retained as image evidence but are not yet associated with list items.
+Document-wide typography, numbering consistency, recurring headers and footers,
+and multicolumn reading order are not analyzed by these local rules.
+
+## Next step: independently repeatable reconstruction
+
+The current command executes extraction, grouping and classification in one run.
+Although their evidence is stored separately, the book adapter does not yet expose
+reconstruction from an existing extraction package as an independent operation.
+
+The next architectural step is to separate two explicit phases:
+
+1. Extract text fragments, image occurrences, vector evidence, font information
+   and geometry once, retaining the extraction snapshot unchanged.
+2. Reconstruct the book from that stored evidence in repeatable analysis passes.
+   Document-wide patterns and local text/image relationships can then inform
+   reading order, grouping and role assignment together.
+
+Derived types may change, and blocks may merge or split as evidence improves.
+Keep source references and record reconstruction revisions; do not overwrite raw
+extraction or silently reuse old block identities after regrouping. Image-based
+bullets require spatial and repeated-pattern evidence, not just small image size.
+Stored vector paths are not automatically semantic figures or editable formulas.
+
+Use a richer document with text, images and tables for subsequent manual trials,
+alongside reproducible synthetic tests. Existing page-range options remain useful
+for small comparisons. This phase separation is planned, not a new command that
+is already available.
+
 ## Library
 
 ```python
@@ -194,5 +246,8 @@ those cases are then not locally verified. Manual review must separately inspect
 text completeness, source page numbers, grouping and reading order. One successful
 sample does not establish support for arbitrary books.
 
-The next implementation step is semantic classification, starting with paragraphs
-and headings while preserving uncertain content as `unknown`.
+The current classification has passed maintainer-run milestone checks. Manual
+inspection confirmed paragraph labels; headings with the same typography as body
+text remained unrecognized, as expected. This does not establish heading accuracy
+on varied books. The next step is independently repeatable reconstruction from
+stored evidence, followed by broader contextual analysis.

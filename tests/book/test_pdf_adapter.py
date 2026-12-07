@@ -194,7 +194,7 @@ def test_keeps_unknown_object_without_geometry():
         "objects": [{"id": "object-1", "kind": "unhandled", "source": {}}],
     }
 
-    _, blocks, regions = adapter._convert_page(page, {"blocks": []})
+    _, blocks, regions = adapter._convert_page(page, {"blocks": [], "lines": []})
 
     assert blocks[0]["source_refs"] == ["object-1"]
     assert blocks[0]["layout_refs"] == []
@@ -256,3 +256,61 @@ def test_font_names_preserve_identity_and_allow_unknown_names(tmp_path, source_n
     expected_name = source_name if source_name.strip() else "Unknown font name"
     assert expected_name in report
     assert "font-17" in report
+
+
+def test_reconstructs_multiline_text_as_provisional_paragraph(tmp_path):
+    source = tmp_path / "paragraph.pdf"
+    with pymupdf.open() as document:
+        page = document.new_page(width=400, height=400)
+        remaining = page.insert_textbox(
+            pymupdf.Rect(30, 40, 350, 180),
+            "This is the first line of the paragraph.\nThis is the next line of the paragraph.",
+            fontsize=11,
+        )
+        assert remaining >= 0
+        document.save(source)
+
+    destination = tmp_path / "book"
+    adapter.reconstruct_pdf(source, destination, language="en")
+
+    load_book(destination)
+    content = read_json(destination / "content.json")
+    paragraphs = [block for block in content["blocks"] if block["type"] == "paragraph"]
+
+    assert len(paragraphs) == 1
+    assert "first line" in paragraphs[0]["text"]
+    assert "next line" in paragraphs[0]["text"]
+    assert "reason" not in paragraphs[0]
+    assert paragraphs[0]["source_refs"]
+    assert paragraphs[0]["layout_refs"]
+
+
+@pytest.mark.parametrize(
+    ("title", "expected_level"),
+    [("2.3 Background", 2), ("Background", None)],
+)
+def test_reconstructs_heading_followed_by_body(tmp_path, title, expected_level):
+    source = tmp_path / "heading.pdf"
+    with pymupdf.open() as document:
+        page = document.new_page(width=400, height=400)
+        page.insert_text((30, 50), title, fontsize=18)
+        remaining = page.insert_textbox(
+            pymupdf.Rect(30, 80, 350, 180),
+            "This is the first line of the paragraph.\nThis is the next line of the paragraph.",
+            fontsize=11,
+        )
+        assert remaining >= 0
+        document.save(source)
+
+    destination = tmp_path / "book"
+    adapter.reconstruct_pdf(source, destination, language="en")
+    load_book(destination)
+
+    content = read_json(destination / "content.json")
+    headings = [block for block in content["blocks"] if block["type"] == "heading"]
+
+    assert len(headings) == 1
+    assert headings[0]["text"] == title
+    assert headings[0]["level"] == expected_level
+    assert "reason" not in headings[0]
+    assert any(block["type"] == "paragraph" for block in content["blocks"])
